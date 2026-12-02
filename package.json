@@ -2,10 +2,12 @@
   "$schema": "https://json.schemastore.org/package.json",
   "name": "opencode-context-meter",
   "version": "0.2.0",
-  "description": "OpenCode TUI plugin that shows context window usage in the footer and an estimated category breakdown via /context",
+  "description": "OpenCode plugin that shows context window usage and an estimated category breakdown via /context, in the TUI and OpenCode Desktop",
   "keywords": [
     "context",
     "context-window",
+    "desktop",
+    "gui",
     "meter",
     "opencode",
     "opencode-plugin",
@@ -25,6 +27,7 @@
   },
   "files": [
     "src",
+    "dist",
     "tsconfig.json",
     "README.md",
     "LICENSE"
@@ -34,6 +37,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
     "./rpc": "./src/rpc.ts",
     "./package.json": "./package.json"
   },
@@ -41,7 +45,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "exit 0",
+    "build": "vite build",
     "changeset": "changeset",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
     "fallow": "fallow --health-baseline .fallow-health.json --baseline-mode identity",
@@ -50,7 +54,8 @@
     "lint": "oxlint",
     "prepare": "lefthook install",
     "test": "node --test test/*.check.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "vite build"
   },
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",
@@ -58,7 +63,7 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@commitlint/types": "21.2.3",
-    "@opencode/plugin": "^2.0.29",
+    "@opencode/plugin": "^2.4.3",
     "@opentui/solid": "^0.9.4",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.19.2",
@@ -68,7 +73,9 @@
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "solid-js": "^1.9.12",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-solid": "^2.11.17"
   },
   "peerDependencies": {
     "@opencode/plugin": "^2.0.29",

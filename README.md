@@ -1,11 +1,20 @@
 # opencode-context-meter
 
-An [OpenCode v2](https://opencode.ai) TUI plugin that shows how much of the model's context window the current session is using and gives an estimate of what takes up that space.
+An [OpenCode v2](https://opencode.ai) plugin for the TUI and OpenCode Desktop that shows how much of the model's context window the current session is using and gives an estimate of what takes up that space.
 
 ## What it does
 
+### TUI
+
 - **Prompt footer** — shows context usage and a labeled pressure level: low, warning, urgent, disabled, or unknown. Warning starts at 80% of the estimated auto-compaction threshold; urgent starts at 95%. Before usage is reported, and immediately after compaction, it shows `ctx --`.
 - **`/context`** — shows reported usage, estimated compaction pressure and possible benefit, and an estimated composition. Use left and right to switch between Overview, Skills, Tools, and System; use up and down to scroll and `Esc` to close. Advice is informational: the plugin never calls a model or compacts a session.
+
+### OpenCode Desktop (experimental)
+
+- **Composer pill** — the same `ctx` label above the composer, tinted for warning and urgent pressure. Click it to open the report.
+- **`/context`**, the command palette, or the side panel's **+** menu — opens a **Context** tab in the session's side panel with the same Overview, Skills, Tools, and System report. It reloads when a new response reports usage; use **Refresh** to reload it by hand.
+
+The desktop part uses OpenCode's experimental GUI plugin API, which may change between releases.
 
 ## Install
 
@@ -23,13 +32,13 @@ Or add it to the `plugins` array in global [`opencode.jsonc`](https://opencode.a
 }
 ```
 
-One entry loads both the server and TUI parts. Config changes reload automatically; run `/reload` to force a reload. Then open a session and type `/context`.
+One entry loads the server, TUI, and desktop parts. OpenCode Desktop only loads plugins from the global `opencode.json(c)`, not from `cli.json`. Config changes reload automatically; run `/reload` to force a reload. Then open a session and type `/context`.
 
 A bare `opencode-context-meter` stays on the version it installed; `@latest` lets OpenCode update it on startup.
 
 ### Requirements
 
-OpenCode v2 TUI (targeted at v2.4.1). There is no Desktop GUI integration.
+OpenCode v2 TUI (targeted at v2.4.1), or OpenCode Desktop with GUI plugin support (built against `@opencode/plugin` 2.4.3).
 
 ## How it works
 
@@ -48,7 +57,10 @@ The server companion retains session-scoped character counts and contributor nam
 ```sh
 pnpm install --frozen-lockfile
 pnpm run check
+pnpm run build   # bundles the desktop part into dist/gui-experimental.cjs
 ```
+
+To try the desktop part locally, add the checkout's absolute path to `plugins` in the global `opencode.jsonc` and run `pnpm exec vite build --watch`; each rebuild reloads the plugin in every Desktop window.
 
 Use Node 24. The check runs formatting, linting, TypeScript, unit tests, and Fallow. Use `pnpm changeset` to document user-facing changes.
 

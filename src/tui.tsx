@@ -1,62 +1,23 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { createSignal, For, Show } from 'solid-js'
-import {
-  compactionBenefit,
-  compactionPressure,
-  effectiveCompactionConfig,
-  type CompactionConfig,
-  type CompactionPressure,
-} from './advice.ts'
-import {
-  contextComposition,
-  estimateComposition,
-  findAssistantUsage,
-  promptMessages,
-  promptTokensFromUsage,
-  reportCategoryTabs,
-  type CompositionEstimate,
-  type Contributor,
-} from './estimate.ts'
-import { categoryRows, formatTokens } from './report.ts'
+import { effectiveCompactionConfig, type CompactionConfig } from './advice.ts'
 import { ContextMeter } from './rpc.ts'
-import { loadVerifiedSnapshot } from './snapshot.ts'
 import type { RequestSnapshot } from './index.ts'
+import {
+  DIALOG_TITLE,
+  REPORT_TABS,
+  footerLabel,
+  loadReport,
+  meter,
+  pressureFeedback,
+  resolveUsage,
+  type ModelRefLike,
+  type ReportPages,
+} from './view.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
-
-interface ModelRefLike {
-  readonly providerID: string
-  readonly modelID?: string
-  readonly id?: string
-}
-
-const DIALOG_TITLE = 'Context composition (estimated)'
-const REPORT_TABS = ['Overview', 'Skills', 'Tools', 'System'] as const
-
-type ReportTab = (typeof REPORT_TABS)[number]
-
-const bar = (percent: number) => {
-  const filled = Math.max(0, Math.min(8, Math.round((percent / 100) * 8)))
-
-  return `${'▰'.repeat(filled)}${'▱'.repeat(8 - filled)}`
-}
-
-function modelLabelFor(modelRef: ModelRefLike | undefined): string | undefined {
-  if (!modelRef) {
-    return undefined
-  }
-
-  const modelID = modelRef.modelID ?? modelRef.id
-
-  if (!modelID) {
-    return modelRef.providerID
-  }
-
-  return modelID.startsWith(`${modelRef.providerID}/`)
-    ? modelID
-    : `${modelRef.providerID}/${modelID}`
-}
+type Location = NonNullable<TuiContext['location']>
 
 function currentSessionID(context: TuiContext): string | undefined {
   const route = context.ui.router.current()
@@ -64,206 +25,23 @@ function currentSessionID(context: TuiContext): string | undefined {
   return route.type === 'session' ? route.sessionID : undefined
 }
 
-function usageForMessages(messages: ReturnType<TuiContext['data']['session']['message']['list']>) {
-  const assistant = findAssistantUsage(messages)
-
-  return { promptTokens: promptTokensFromUsage(assistant?.tokens), model: assistant?.model }
+function fallbackModel(context: TuiContext, sessionID: string): ModelRefLike | undefined {
+  return context.ui.model.current() ?? context.data.session.get(sessionID)?.model
 }
 
-function matchesModelRef(
-  item: { readonly providerID: string; readonly id: string; readonly modelID: string },
-  modelRef: ModelRefLike,
-): boolean {
-  const targetID = modelRef.modelID ?? modelRef.id
-
-  if (!targetID || item.providerID !== modelRef.providerID) {
-    return false
-  }
-
-  return item.id === targetID || item.modelID === targetID
-}
-
-function findModelLimits(
-  context: TuiContext,
-  modelRef: ModelRefLike | undefined,
-  location: TuiContext['location'],
-): { readonly context: number; readonly input?: number } | undefined {
-  if (!modelRef) {
-    return undefined
-  }
-
-  const models = context.data.location.model.list(location) ?? []
-
-  return models.find((item) => matchesModelRef(item, modelRef))?.limit
-}
-
-function resolveUsageAndLimit(
-  context: TuiContext,
-  sessionID: string | undefined,
-  messages?: ReturnType<TuiContext['data']['session']['message']['list']>,
-) {
+function usageFor(context: TuiContext, sessionID: string | undefined) {
   if (!sessionID) {
-    return {
-      promptTokens: undefined,
-      contextLimit: undefined,
-      limits: undefined,
-      modelLabel: undefined,
-    }
+    return resolveUsage([], undefined, undefined)
   }
 
-  const assistant = usageForMessages(messages ?? context.data.session.message.list(sessionID))
+  const location = context.data.session.get(sessionID)?.location ?? context.location
 
-  return {
-    promptTokens: assistant.promptTokens,
-    ...resolveModel(context, sessionID, assistant.model),
-  }
+  return resolveUsage(
+    context.data.session.message.list(sessionID),
+    context.data.location.model.list(location),
+    fallbackModel(context, sessionID),
+  )
 }
-
-function resolveModel(
-  context: TuiContext,
-  sessionID: string,
-  assistantModel: ModelRefLike | undefined,
-) {
-  const { model, location } = context.data.session.get(sessionID) ?? {}
-  const modelRef = assistantModel ?? context.ui.model.current() ?? model
-
-  return describeModel(context, modelRef, location)
-}
-
-function describeModel(
-  context: TuiContext,
-  modelRef: ModelRefLike | undefined,
-  location?: TuiContext['location'],
-) {
-  const limits = findModelLimits(context, modelRef, location ?? context.location)
-
-  return { contextLimit: limits?.context, limits, modelLabel: modelLabelFor(modelRef) }
-}
-
-function windowLine(
-  report: CompositionEstimate,
-  modelLabel: string | undefined,
-  contextLimit: number | undefined,
-): string {
-  const name = modelLabel ?? 'Current model'
-
-  if (
-    report.contextPercent === undefined ||
-    contextLimit === undefined ||
-    report.totalTokens === undefined
-  ) {
-    return `${name} · ${formatTokens(report.totalTokens ?? 0)} prompt tokens (model limit unavailable)`
-  }
-
-  return `${name} · ${formatTokens(report.totalTokens)} / ${formatTokens(contextLimit)} (${report.contextPercent}%)`
-}
-
-function pressureLines(pressure: CompactionPressure): string[] {
-  const threshold =
-    pressure.status === 'disabled'
-      ? 'disabled'
-      : pressure.threshold === undefined
-        ? 'unknown'
-        : `~${formatTokens(pressure.threshold)} tokens`
-
-  return [
-    `Compaction pressure: ${pressure.status}${'percent' in pressure ? ` (~${Math.round(pressure.percent)}% of threshold)` : ''}`,
-    `Estimated auto-compaction threshold: ${threshold}`,
-  ]
-}
-
-type ReportPage = {
-  summary?: string
-  categories: ReturnType<typeof categoryRows>
-  notes: string[]
-}
-
-function formatReport(
-  report: CompositionEstimate,
-  modelLabel: string | undefined,
-  contextLimit: number | undefined,
-  pressure: CompactionPressure,
-  fresh: boolean,
-  contributors: readonly Contributor[],
-  categoryChars: Readonly<Record<string, number>>,
-): Record<ReportTab, ReportPage> {
-  if (report.totalTokens === undefined) {
-    const empty = {
-      summary:
-        'No prompt token usage is available yet for this session. Send a prompt or wait for a response, then run /context again.',
-      categories: [],
-      notes: [],
-    }
-
-    return { Overview: empty, Skills: empty, Tools: empty, System: empty }
-  }
-
-  const category = (name: string) => report.categories.find((item) => item.name === name)?.tokens
-  const benefit = compactionBenefit({
-    promptTokens: report.totalTokens,
-    systemTokens: category('System & instructions'),
-    definitionTokens: category('MCP & tool definitions'),
-    conversationTokens: category('Conversation'),
-    toolTokens: category('Tool outputs & files'),
-    fresh,
-    pressure: pressure.status,
-  })
-
-  const notes = [
-    'Category sizes are character/4 estimates, scaled to reported prompt tokens. Actual compaction may differ and does not guarantee savings.',
-    ...(fresh
-      ? []
-      : [
-          'Server snapshot unavailable or stale: hidden skill catalogs, tool definitions and system instructions remain unattributed.',
-        ]),
-  ]
-  const detail = (tab: ReportTab) => ({
-    categories: categoryRows(
-      report.categories.filter((category) => reportCategoryTabs(category.name).includes(tab)),
-      contributors,
-      categoryChars,
-    ),
-    notes,
-  })
-
-  return {
-    Overview: {
-      summary: [
-        windowLine(report, modelLabel, contextLimit),
-        ...pressureLines(pressure),
-        `Potential benefit: ${benefit.kind}`,
-        benefit.reason,
-        ...(benefit.suggestion ? [benefit.suggestion] : []),
-      ].join('\n'),
-      categories: categoryRows(report.categories, [], categoryChars),
-      notes,
-    },
-    Skills: detail('Skills'),
-    Tools: detail('Tools'),
-    System: detail('System'),
-  }
-}
-
-function footerLabel(report: CompositionEstimate, pressure: CompactionPressure): string {
-  if (report.totalTokens === undefined) {
-    return 'ctx --'
-  }
-
-  const amount =
-    report.contextPercent !== undefined
-      ? `${report.contextPercent}% ${bar(report.contextPercent)}`
-      : formatTokens(report.totalTokens)
-
-  return `ctx ${amount} ${pressure.status}`
-}
-
-const pressureFeedback = {
-  low: 'success',
-  warning: 'warning',
-  urgent: 'error',
-  unknown: undefined,
-  disabled: undefined,
-} as const
 
 function renderFooterStatus(
   context: TuiContext,
@@ -272,15 +50,7 @@ function renderFooterStatus(
 ) {
   try {
     const activeID = sessionID ?? currentSessionID(context)
-    const { promptTokens, contextLimit, limits } = resolveUsageAndLimit(context, activeID)
-    const report = estimateComposition({
-      promptTokens,
-      contextLimit,
-      conversationChars: 0,
-      toolChars: 0,
-    })
-
-    const pressure = compactionPressure({ config, limits, promptTokens })
+    const { report, pressure } = meter(usageFor(context, activeID), config)
     const feedback = pressureFeedback[pressure.status]
     const color = feedback ? context.theme.text.feedback[feedback].base : context.theme.text.muted
 
@@ -290,36 +60,7 @@ function renderFooterStatus(
   }
 }
 
-async function loadActiveMessages(
-  context: TuiContext,
-  sessionID: string,
-): Promise<ReturnType<TuiContext['data']['session']['message']['list']>> {
-  try {
-    const res = await context.client.session.context({ sessionID })
-
-    return Array.isArray(res) ? res : []
-  } catch {
-    return context.data.session.message.list(sessionID)
-  }
-}
-
-async function loadSnapshot(
-  context: TuiContext,
-  sessionID: string,
-  messages: ReturnType<TuiContext['data']['session']['message']['list']>,
-  location: TuiContext['location'],
-): Promise<RequestSnapshot | null | undefined> {
-  const rpc = context.client.rpc(ContextMeter)
-
-  return loadVerifiedSnapshot(
-    messages,
-    () => rpc.composition({ sessionID }, { location }) as Promise<RequestSnapshot | null>,
-    () => context.client.session.context({ sessionID }),
-    () => context.data.session.status(sessionID),
-  )
-}
-
-function showReport(context: TuiContext, messages: Record<ReportTab, ReportPage>) {
+function showReport(context: TuiContext, messages: ReportPages) {
   const { dialog } = context.ui
 
   function ReportDialog() {
@@ -422,10 +163,7 @@ function showReport(context: TuiContext, messages: Record<ReportTab, ReportPage>
   dialog.set({ size: 'large', centered: true })
 }
 
-async function openContextReport(
-  context: TuiContext,
-  location: NonNullable<TuiContext['location']>,
-) {
+async function openContextReport(context: TuiContext, location: Location) {
   try {
     const sessionID = currentSessionID(context)
 
@@ -444,22 +182,24 @@ async function openContextReport(
       context.data.location.model.sync(location),
     ])
 
-    const activeMessages = await loadActiveMessages(context, sessionID)
-    const { promptTokens, contextLimit, limits, modelLabel } = resolveUsageAndLimit(
-      context,
-      sessionID,
-      activeMessages,
-    )
     const sessionLocation = locationFor(context, sessionID, location)
-    const [config, snapshot] = await Promise.all([
-      context.client.config
-        .get({ location: sessionLocation })
-        .then(effectiveCompactionConfig)
-        .catch(() => undefined),
-      loadSnapshot(context, sessionID, activeMessages, sessionLocation).catch(() => null),
-    ])
+    const pages = await loadReport({
+      readServerMessages: () => context.client.session.context({ sessionID }),
+      cachedMessages: () => context.data.session.message.list(sessionID),
+      models: () => context.data.location.model.list(sessionLocation),
+      fallbackModel: () => fallbackModel(context, sessionID),
+      readConfig: () => context.client.config.get({ location: sessionLocation }),
+      readSnapshot: () =>
+        context.client
+          .rpc(ContextMeter)
+          .composition(
+            { sessionID },
+            { location: sessionLocation },
+          ) as Promise<RequestSnapshot | null>,
+      status: () => context.data.session.status(sessionID),
+    })
 
-    if (snapshot === null) {
+    if (pages === null) {
       await context.ui.dialog.alert({
         title: DIALOG_TITLE,
         message: 'The session changed while loading. Run /context again for an updated report.',
@@ -468,17 +208,7 @@ async function openContextReport(
       return
     }
 
-    const pressure = compactionPressure({ config, limits, promptTokens })
-
-    showReport(
-      context,
-      describeContext(
-        promptMessages(activeMessages),
-        { promptTokens, contextLimit, modelLabel },
-        pressure,
-        snapshot,
-      ),
-    )
+    showReport(context, pages)
   } catch {
     context.ui.toast.show({
       title: 'Context meter',
@@ -486,33 +216,6 @@ async function openContextReport(
       variant: 'warning',
     })
   }
-}
-
-function describeContext(
-  messages: Readonly<ReturnType<TuiContext['data']['session']['message']['list']>>,
-  {
-    promptTokens,
-    contextLimit,
-    modelLabel,
-  }: Pick<ReturnType<typeof resolveUsageAndLimit>, 'promptTokens' | 'contextLimit' | 'modelLabel'>,
-  pressure: CompactionPressure,
-  snapshot: RequestSnapshot | undefined,
-) {
-  const { report, contributors, categoryChars } = contextComposition(
-    messages,
-    { promptTokens, contextLimit },
-    snapshot,
-  )
-
-  return formatReport(
-    report,
-    modelLabel,
-    contextLimit,
-    pressure,
-    snapshot !== undefined,
-    contributors,
-    categoryChars,
-  )
 }
 
 function locationFor(

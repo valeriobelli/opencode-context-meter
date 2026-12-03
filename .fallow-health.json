@@ -5,11 +5,6 @@
       "crap_moderate": {
         "count": 2
       }
-    },
-    "src/tui.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
     }
   },
   "identity_finding_counts": {
@@ -19,11 +14,6 @@
       }
     },
     "src/gui.tsx\u0000fallbackModel": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src/tui.tsx\u0000renderFooterStatus": {
       "crap_moderate": {
         "count": 1
       }

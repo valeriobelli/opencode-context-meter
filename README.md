@@ -38,7 +38,7 @@ A bare `opencode-context-meter` stays on the version it installed; `@latest` let
 
 ### Requirements
 
-OpenCode v2 TUI (targeted at v2.4.1), or OpenCode Desktop with GUI plugin support (built against `@opencode/plugin` 2.4.3).
+OpenCode v2 TUI (targeted at v2.4.1), or OpenCode Desktop with GUI plugin support (developed against OpenCode 2.4.3; the GUI plugin API is experimental).
 
 ## How it works
 

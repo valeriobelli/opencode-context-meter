@@ -14,7 +14,6 @@ import {
   resolveUsage,
   type ModelRefLike,
   type ReportPages,
-  type ViewMessage,
 } from './view.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
@@ -30,11 +29,15 @@ function fallbackModel(context: TuiContext, sessionID: string): ModelRefLike | u
   return context.ui.model.current() ?? context.data.session.get(sessionID)?.model
 }
 
-function usageFor(context: TuiContext, sessionID: string, messages?: readonly ViewMessage[]) {
+function usageFor(context: TuiContext, sessionID: string | undefined) {
+  if (!sessionID) {
+    return resolveUsage([], undefined, undefined)
+  }
+
   const location = context.data.session.get(sessionID)?.location ?? context.location
 
   return resolveUsage(
-    messages ?? context.data.session.message.list(sessionID),
+    context.data.session.message.list(sessionID),
     context.data.location.model.list(location),
     fallbackModel(context, sessionID),
   )
@@ -47,15 +50,7 @@ function renderFooterStatus(
 ) {
   try {
     const activeID = sessionID ?? currentSessionID(context)
-    const usage = activeID
-      ? usageFor(context, activeID)
-      : {
-          promptTokens: undefined,
-          contextLimit: undefined,
-          limits: undefined,
-          modelLabel: undefined,
-        }
-    const { report, pressure } = meter(usage, config)
+    const { report, pressure } = meter(usageFor(context, activeID), config)
     const feedback = pressureFeedback[pressure.status]
     const color = feedback ? context.theme.text.feedback[feedback].base : context.theme.text.muted
 
@@ -189,16 +184,8 @@ async function openContextReport(context: TuiContext, location: Location) {
 
     const sessionLocation = locationFor(context, sessionID, location)
     const pages = await loadReport({
-      readMessages: async () => {
-        try {
-          const res = await context.client.session.context({ sessionID })
-
-          return Array.isArray(res) ? res : []
-        } catch {
-          return context.data.session.message.list(sessionID)
-        }
-      },
       readServerMessages: () => context.client.session.context({ sessionID }),
+      cachedMessages: () => context.data.session.message.list(sessionID),
       models: () => context.data.location.model.list(sessionLocation),
       fallbackModel: () => fallbackModel(context, sessionID),
       readConfig: () => context.client.config.get({ location: sessionLocation }),

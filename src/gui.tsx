@@ -12,7 +12,7 @@ import {
   type MountedSession,
   type PanelTab,
 } from '@opencode/plugin/gui'
-import { createSignal, For, onCleanup, Show } from 'solid-js'
+import { createMemo, createSignal, For, mapArray, onCleanup, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { effectiveCompactionConfig, type CompactionConfig } from './advice.ts'
 import { ContextMeter } from './rpc.ts'
@@ -25,9 +25,17 @@ import {
   meter,
   pageMarkdown,
   resolveUsage,
+  nextReportRequest,
+  settleReport,
+  type LoadedReport,
   type ModelRefLike,
+  type ReportRequest,
   type ReportTab,
 } from './view.ts'
+
+type GuiContext = Pick<ReturnType<typeof usePlugin>, 'sessions' | 'screen'>
+type RequestFor = ReportRequest & { readonly session: MountedSession }
+type LocationRef = NonNullable<MountedSession['location']>
 
 const TAB_ID = 'report'
 
@@ -39,12 +47,25 @@ const toneFor = {
   disabled: undefined,
 } as const
 
-function sessionData(session: MountedSession) {
-  const data = session.server.data
-  const info = () => data.session.get(session.id)
-  const location = () => info()?.location ?? session.location
+function sessionInfo(session: MountedSession) {
+  return session.server.data.session.get(session.id)
+}
 
-  return { data, info, location }
+/** The session's location, else its workspace directory, so reads never fall back to the server default. */
+function sessionLocation(session: MountedSession): LocationRef {
+  return (
+    sessionInfo(session)?.location ??
+    session.location ?? { directory: session.directory as LocationRef['directory'] }
+  )
+}
+
+/** The model shown before any usage: the composer's choice for the routed session, else the session's model. */
+function fallbackModel(ctx: GuiContext, session: MountedSession): ModelRefLike | undefined {
+  const routed = ctx.sessions.current()?.key === session.key
+
+  return (
+    (routed ? ctx.screen.current()?.composer.model() : undefined) ?? sessionInfo(session)?.model
+  )
 }
 
 export default Plugin.define({
@@ -56,38 +77,36 @@ export default Plugin.define({
       'panel.refresh': 'Refresh',
       'panel.changed': 'The session changed while loading. Refresh for an updated report.',
       'panel.failed': 'Unable to read context usage for this session.',
+      'panel.stale': 'Showing the last complete report: the session changed while loading.',
       'pill.title': 'Context window usage and compaction pressure',
     },
   },
   setup(ctx) {
-    // Effective compaction config per server + directory; cleared when the config changes.
+    // Effective compaction config per server + directory, loaded with the model list on first use.
     const [configs, setConfigs] = createStore<Record<string, CompactionConfig | null>>({})
     const pending = new Set<string>()
-    let generation = 0
+    const generations = new Map<string, number>()
 
     const configFor = (session: MountedSession): CompactionConfig | undefined => {
-      const { location } = sessionData(session)
-      const ref = location()
-
-      if (!ref) {
-        return undefined
-      }
-
-      const key = `${session.server.id}\n${ref.directory}`
+      const location = sessionLocation(session)
+      const server = session.server.id
+      const key = `${server}\n${location.directory}`
       const cached = configs[key]
 
       if (cached === undefined && !pending.has(key)) {
         pending.add(key)
-        const started = generation
+        const started = generations.get(server) ?? 0
+
+        void session.server.data.location.model.sync(location).catch(() => {})
 
         void session.server.client.config
-          .get({ location: ref })
+          .get({ location })
           .then(effectiveCompactionConfig)
           .catch(() => null)
           .then((config) => {
             pending.delete(key)
 
-            if (generation === started) {
+            if ((generations.get(server) ?? 0) === started) {
               setConfigs(key, config)
             }
           })
@@ -96,37 +115,46 @@ export default Plugin.define({
       return cached ?? undefined
     }
 
-    createKeyed(
-      () => ctx.servers.get('sidecar')?.data,
-      (data) =>
-        onCleanup(
-          data.on('config.updated', () => {
-            generation += 1
-            pending.clear()
+    // Invalidate one server's cached configs when that server reports a config change.
+    const invalidate = (server: string) => {
+      const prefix = `${server}\n`
 
-            setConfigs((previous) =>
-              Object.fromEntries(Object.keys(previous).map((key) => [key, undefined])),
-            )
-          }),
+      generations.set(server, (generations.get(server) ?? 0) + 1)
+
+      for (const key of pending) {
+        if (key.startsWith(prefix)) {
+          pending.delete(key)
+        }
+      }
+
+      setConfigs((previous) =>
+        Object.fromEntries(
+          Object.entries(previous).map(([key, value]) => [
+            key,
+            key.startsWith(prefix) ? undefined : value,
+          ]),
         ),
-    )
-
-    const fallbackModel = (session: MountedSession): ModelRefLike | undefined => {
-      const selected = ctx.screen.current()?.composer.model()
-
-      return (
-        (ctx.sessions.current()?.key === session.key ? selected : undefined) ??
-        sessionData(session).info()?.model
       )
     }
 
+    const subscriptions = mapArray(
+      () => ctx.servers.list(),
+      (server) =>
+        createKeyed(
+          () => ctx.servers.get(server)?.data,
+          (data) => onCleanup(data.on('config.updated', () => invalidate(server))),
+        ),
+    )
+
+    createMemo(subscriptions)
+
     const usageFor = (session: MountedSession) => {
-      const { data, location } = sessionData(session)
+      const data = session.server.data
 
       return resolveUsage(
         data.session.message.list(session.id),
-        data.location.model.list(location()),
-        fallbackModel(session),
+        data.location.model.list(sessionLocation(session)),
+        fallbackModel(ctx, session),
       )
     }
 
@@ -202,52 +230,59 @@ function ReportView(props: { readonly session: MountedSession }) {
   const [selected, setSelected] = createSignal<ReportTab>('Overview')
   const [refresh, setRefresh] = createSignal(0)
 
-  // Reload when the session changes, when a new assistant step reports usage, or on Refresh.
-  const source = () => {
+  // Reload when the session changes, on Refresh, and once a run ends with new usage.
+  const request = createMemo<RequestFor>((previous) => {
     const session = props.session
-    const messages = session.server.data.session.message.list(session.id)
-    const latest = messages.findLast((message) => message.type === 'assistant' && message.tokens)
+    const data = session.server.data
+    const step = data.session.message
+      .list(session.id)
+      .findLast((message) => message.type === 'assistant' && message.tokens)
 
-    return { session, key: `${session.key}\n${latest?.id ?? ''}\n${refresh()}` }
+    return nextReportRequest(
+      previous,
+      { session, sessionKey: session.key, step: step?.id ?? '', refresh: refresh() },
+      data.session.status(session.id) === 'running',
+    )
+  })
+
+  const report = createLatest(request, async ({ session }): Promise<LoadedReport> => {
+    const data = session.server.data
+    const client = session.server.client
+    const sessionID = session.id
+    const location = sessionLocation(session)
+
+    await Promise.allSettled([
+      data.session.sync(sessionID),
+      data.session.message.sync(sessionID),
+      data.location.model.sync(location),
+    ])
+
+    const pages = await loadReport({
+      readServerMessages: () => client.session.context({ sessionID }),
+      cachedMessages: () => data.session.message.list(sessionID),
+      models: () => data.location.model.list(location),
+      fallbackModel: () => fallbackModel(ctx, session),
+      readConfig: () => client.config.get({ location }),
+      readSnapshot: () =>
+        client
+          .rpc(ContextMeter)
+          .composition({ sessionID }, { location }) as Promise<RequestSnapshot | null>,
+      status: () => data.session.status(sessionID),
+    })
+
+    return settleReport(
+      untrack(() => report.latest),
+      session.key,
+      pages,
+    )
+  })
+
+  // Only show a result that belongs to the session on screen.
+  const current = () => {
+    const latest = report.latest
+
+    return latest?.sessionKey === props.session.key ? latest : undefined
   }
-
-  const report = createLatest(
-    () => source().key,
-    async () => {
-      const { session } = source()
-      const { data, info } = sessionData(session)
-      const client = session.server.client
-      const sessionID = session.id
-      const location = info()?.location ?? session.location
-
-      await Promise.allSettled([
-        data.session.sync(sessionID),
-        data.session.message.sync(sessionID),
-        data.location.model.sync(location),
-      ])
-
-      return loadReport({
-        readMessages: async () => {
-          try {
-            const res = await client.session.context({ sessionID })
-
-            return Array.isArray(res) ? res : []
-          } catch {
-            return data.session.message.list(sessionID)
-          }
-        },
-        readServerMessages: () => client.session.context({ sessionID }),
-        models: () => data.location.model.list(location),
-        fallbackModel: () => info()?.model,
-        readConfig: () => client.config.get({ location }),
-        readSnapshot: () =>
-          client
-            .rpc(ContextMeter)
-            .composition({ sessionID }, { location }) as Promise<RequestSnapshot | null>,
-        status: () => data.session.status(sessionID),
-      })
-    },
-  )
 
   return (
     <div
@@ -284,17 +319,25 @@ function ReportView(props: { readonly session: MountedSession }) {
           )}
         </For>
       </div>
+      <Show when={report.error && !report.loading}>
+        <span>{ctx.t('panel.failed')}</span>
+      </Show>
       <Show
-        when={report.latest !== undefined}
-        fallback={
-          <Show when={report.error} fallback={<ui.Loader size="normal" />}>
-            <span>{ctx.t('panel.failed')}</span>
-          </Show>
-        }
+        when={current()}
+        fallback={<Show when={!report.error}>{<ui.Loader size="normal" />}</Show>}
       >
-        <Show when={report.latest} fallback={<span>{ctx.t('panel.changed')}</span>}>
-          {(pages) => <ui.Markdown text={pageMarkdown(pages()[selected()])} />}
-        </Show>
+        {(loaded) => (
+          <Show when={loaded().pages} fallback={<span>{ctx.t('panel.changed')}</span>}>
+            {(pages) => (
+              <>
+                <Show when={loaded().stale}>
+                  <span>{ctx.t('panel.stale')}</span>
+                </Show>
+                <ui.Markdown text={pageMarkdown(pages()[selected()])} />
+              </>
+            )}
+          </Show>
+        )}
       </Show>
     </div>
   )

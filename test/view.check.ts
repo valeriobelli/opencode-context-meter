@@ -4,8 +4,11 @@ import {
   footerLabel,
   loadReport,
   meter,
+  nextReportRequest,
   pageMarkdown,
   resolveUsage,
+  settleReport,
+  type ReportPages,
   type ReportSource,
   type ViewMessage,
 } from '../src/view.ts'
@@ -77,8 +80,8 @@ const source = (
   messages: readonly ViewMessage[],
   overrides: Partial<ReportSource<ViewMessage>> = {},
 ): ReportSource<ViewMessage> => ({
-  readMessages: async () => messages,
   readServerMessages: async () => messages,
+  cachedMessages: () => messages,
   models: () => models,
   fallbackModel: () => undefined,
   readConfig: async () => [],
@@ -113,6 +116,19 @@ await test('returns null when the session changes while loading', async () => {
   assert.equal(pages, null)
 })
 
+await test('falls back to cached messages when the server read fails', async () => {
+  const pages = await loadReport(
+    source([assistant(2, 49_000)], {
+      readServerMessages: async () => {
+        throw new Error('offline')
+      },
+    }),
+  )
+
+  // The cached messages still produce usage, but the snapshot cannot be verified.
+  assert.equal(pages, null)
+})
+
 await test('renders a page as Markdown with escaped contributor names', () => {
   const markdown = pageMarkdown({
     summary: 'line one\nline two',
@@ -132,4 +148,58 @@ await test('renders a page as Markdown with escaped contributor names', () => {
       '_estimated_',
     ].join('\n\n'),
   )
+})
+
+const request = (sessionKey: string, step: string, refresh = 0) => ({ sessionKey, step, refresh })
+
+await test('keeps the request while nothing changed', () => {
+  const previous = request('a', 's1')
+
+  assert.equal(nextReportRequest(previous, request('a', 's1'), false), previous)
+})
+
+await test('reloads once a new step reports usage and the session is idle', () => {
+  const next = request('a', 's2')
+
+  assert.equal(nextReportRequest(request('a', 's1'), next, false), next)
+})
+
+await test('does not reload for every step while the session runs', () => {
+  const previous = request('a', 's1')
+
+  assert.equal(nextReportRequest(previous, request('a', 's2'), true), previous)
+})
+
+await test('reloads on a session switch or a refresh, even while running', () => {
+  const other = request('b', 's1')
+  const refreshed = request('a', 's1', 1)
+
+  assert.equal(nextReportRequest(request('a', 's1'), other, true), other)
+  assert.equal(nextReportRequest(request('a', 's1'), refreshed, true), refreshed)
+  assert.equal(nextReportRequest(undefined, other, true), other)
+})
+
+const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages
+
+await test('keeps the previous complete report when a reload cannot be verified', () => {
+  const previous = settleReport(undefined, 'a', pages)
+
+  assert.deepEqual(previous, { sessionKey: 'a', pages, stale: false })
+  assert.deepEqual(settleReport(previous, 'a', null), { sessionKey: 'a', pages, stale: true })
+})
+
+await test("never keeps another session's report", () => {
+  const previous = settleReport(undefined, 'a', pages)
+
+  assert.deepEqual(settleReport(previous, 'b', null), {
+    sessionKey: 'b',
+    pages: null,
+    stale: false,
+  })
+
+  assert.deepEqual(settleReport(undefined, 'b', null), {
+    sessionKey: 'b',
+    pages: null,
+    stale: false,
+  })
 })

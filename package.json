@@ -47,7 +47,7 @@
   "scripts": {
     "build": "vite build",
     "changeset": "changeset",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow && pnpm run build",
     "fallow": "fallow --health-baseline .fallow-health.json --baseline-mode identity",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

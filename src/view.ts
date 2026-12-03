@@ -288,10 +288,10 @@ export function footerLabel(report: CompositionEstimate, pressure: CompactionPre
 }
 
 export interface ReportSource<M extends ViewMessage> {
-  /** Active context messages from the server, falling back to cached messages. */
-  readMessages(): Promise<readonly M[]>
-  /** Raw `session.context` read, used to detect changes while loading. */
+  /** Raw `session.context` read: the active context, also used to detect changes while loading. */
   readServerMessages(): Promise<unknown>
+  /** The client's cached messages, used when the server read fails. */
+  cachedMessages(): readonly M[]
   models(): readonly ModelInfoLike[] | undefined
   fallbackModel(): ModelRefLike | undefined
   readConfig(): Promise<readonly Parameters<typeof effectiveCompactionConfig>[0][number][]>
@@ -299,11 +299,23 @@ export interface ReportSource<M extends ViewMessage> {
   status(): 'idle' | 'running'
 }
 
+async function readActiveMessages<M extends ViewMessage>(
+  source: ReportSource<M>,
+): Promise<readonly M[]> {
+  try {
+    const res = await source.readServerMessages()
+
+    return Array.isArray(res) ? (res as M[]) : []
+  } catch {
+    return source.cachedMessages()
+  }
+}
+
 /** Loads the full report. Returns `null` when the session changed while loading. */
 export async function loadReport<M extends ViewMessage>(
   source: ReportSource<M>,
 ): Promise<ReportPages | null> {
-  const messages = await source.readMessages()
+  const messages = await readActiveMessages(source)
   const usage = resolveUsage(messages, source.models(), source.fallbackModel())
   const [config, snapshot] = await Promise.all([
     source
@@ -342,4 +354,49 @@ export async function loadReport<M extends ViewMessage>(
     contributors,
     categoryChars,
   )
+}
+
+export interface ReportRequest {
+  readonly sessionKey: string
+  /** The latest assistant step that reported usage. */
+  readonly step: string
+  readonly refresh: number
+}
+
+/**
+ * Decides whether a report panel reloads. Returns `previous` (the same object) to keep the current
+ * request: while nothing changed, and while the same session runs, because its context keeps
+ * changing and the snapshot cannot be verified until the run ends. A refresh always reloads.
+ */
+export function nextReportRequest<R extends ReportRequest>(
+  previous: R | undefined,
+  next: R,
+  running: boolean,
+): R {
+  if (!previous || previous.sessionKey !== next.sessionKey || previous.refresh !== next.refresh) {
+    return next
+  }
+
+  return running || previous.step === next.step ? previous : next
+}
+
+export interface LoadedReport {
+  readonly sessionKey: string
+  /** `null` when the session changed while loading and there is no earlier report to keep. */
+  readonly pages: ReportPages | null
+  /** The session changed while loading, so this is the previous complete report. */
+  readonly stale: boolean
+}
+
+/** Keeps the session's previous complete report when a reload could not be verified. */
+export function settleReport(
+  previous: LoadedReport | undefined,
+  sessionKey: string,
+  pages: ReportPages | null,
+): LoadedReport {
+  if (pages === null && previous?.sessionKey === sessionKey && previous.pages) {
+    return { ...previous, stale: true }
+  }
+
+  return { sessionKey, pages, stale: false }
 }

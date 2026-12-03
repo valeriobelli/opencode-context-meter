@@ -1,5 +1,11 @@
 # opencode-context-meter
 
+## 0.3.0
+
+### Minor Changes
+
+- [#6](https://github.com/valeriobelli/opencode-context-meter/pull/6) [`0a5aebb`](https://github.com/valeriobelli/opencode-context-meter/commit/0a5aebba529e5970d0f3caaac067ed49e7ec6d29) Thanks [@valeriobelli](https://github.com/valeriobelli)! - Add an experimental OpenCode Desktop part: a context meter pill above the composer, and a `/context` side panel with the same estimated composition report as the TUI.
+
 ## 0.2.0
 
 ### Minor Changes

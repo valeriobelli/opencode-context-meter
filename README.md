@@ -14,7 +14,7 @@ An [OpenCode v2](https://opencode.ai) plugin for the TUI and OpenCode Desktop th
 - **Composer pill** — the same `ctx` label above the composer, tinted for warning and urgent pressure. Click it to open the report.
 - **`/context`**, the command palette, or the side panel's **+** menu — opens a **Context** tab in the session's side panel with the same Overview, Skills, Tools, and System report. It reloads when a new response reports usage; use **Refresh** to reload it by hand.
 
-The desktop part uses OpenCode's experimental GUI plugin API, which may change between releases.
+The desktop part is a plugin folder (`src/plugin.toml`) for OpenCode Desktop's experimental GUI plugin API, contract 1.22, which may change between releases. The first time it loads, OpenCode Desktop asks you to enable it and lists the one capability it requests: `server-rpc`, which it uses to read the server part's composition snapshot.
 
 ## Install
 
@@ -32,13 +32,13 @@ Or add it to the `plugins` array in global [`opencode.jsonc`](https://opencode.a
 }
 ```
 
-One entry loads the server, TUI, and desktop parts. OpenCode Desktop only loads plugins from the global `opencode.json(c)`, not from `cli.json`. Config changes reload automatically; run `/reload` to force a reload. Then open a session and type `/context`.
+One entry loads the server, TUI, and desktop parts. OpenCode Desktop loads GUI plugins from the global and the active project's `opencode.json(c)`, not from `cli.json`. Config changes reload automatically; run `/reload` to force a reload. Then open a session and type `/context`.
 
 A bare `opencode-context-meter` stays on the version it installed; `@latest` lets OpenCode update it on startup.
 
 ### Requirements
 
-OpenCode v2 TUI (targeted at v2.4.1), or OpenCode Desktop with GUI plugin support (developed against OpenCode 2.4.3; the GUI plugin API is experimental).
+OpenCode 2.6 or later: the TUI, or OpenCode Desktop with GUI plugin support (developed against OpenCode 2.6.4; the GUI plugin API is experimental). Earlier Desktop releases loaded Electron `.cjs` GUI bundles, which this version no longer ships; use `opencode-context-meter@0.3` with them.
 
 ## How it works
 
@@ -57,10 +57,13 @@ The server companion retains session-scoped character counts and contributor nam
 ```sh
 pnpm install --frozen-lockfile
 pnpm run check
-pnpm run build   # bundles the desktop part into dist/gui-experimental.cjs
 ```
 
-To try the desktop part locally, add the checkout's absolute path to `plugins` in the global `opencode.jsonc` and run `pnpm exec vite build --watch`; each rebuild reloads the plugin in every Desktop window.
+There is no build step. OpenCode Desktop loads only the folder that holds `plugin.toml`, so `src/` is that folder: it compiles `src/gui/init.ts` and the modules it imports, and ignores the rest. The code is split into `src/core` (shared report logic with no package imports), `src/server`, `src/tui` and `src/gui`. Each part imports from `core` and never from another part, except that the TUI imports the server's RPC definition; oxlint enforces this. Relative imports leave out the file extension, as Bun and OpenCode Desktop resolve them; the tests register a small resolver (`test/resolve.ts`) for Node.
+
+To try a local checkout, add its absolute path to `plugins` in the global `opencode.jsonc`. After you pull or edit, there is nothing to build: run `/reload` in the TUI, or use **Reload** in Desktop's Settings › Extensions › Plugins. Desktop asks to enable the plugin again whenever its files change.
+
+`src/plugin.toml` carries the package version. The release workflow runs `pnpm run version-packages`, which runs `changeset version` and then copies the new version into the manifest, and a test checks they match.
 
 Use Node 24. The check runs formatting, linting, TypeScript, unit tests, and Fallow. Use `pnpm changeset` to document user-facing changes.
 

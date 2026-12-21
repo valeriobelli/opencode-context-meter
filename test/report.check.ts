@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { snapshotMatchesUsage } from '../src/estimate.ts'
-import * as estimate from '../src/estimate.ts'
-import { categoryRows } from '../src/report.ts'
+import { snapshotMatchesUsage } from '../src/core/estimate'
+import * as estimate from '../src/core/estimate'
+import { categoryRows } from '../src/core/report'
 
 await test('keeps labels and estimated values separate for aligned rows', async () => {
-  const path = '../src/report.ts'
+  const path = '../src/core/report'
   const report = await import(path).catch(() => ({}))
 
   assert.equal(typeof report.categoryRows, 'function')
@@ -62,7 +62,7 @@ await test('groups report categories under the correct tabs', () => {
 })
 
 await test('stops the whole report if compaction occurs while the snapshot loads', async () => {
-  const modulePath = '../src/snapshot.ts'
+  const modulePath = '../src/core/snapshot'
   const { loadVerifiedSnapshot } = await import(modulePath)
   const before = [{ type: 'assistant', time: { created: 11 }, tokens: { input: 100 } }]
   const after = [...before, { type: 'compaction', status: 'completed' }]
@@ -97,7 +97,7 @@ await test('stops the whole report if compaction occurs while the snapshot loads
 })
 
 await test('a verification error never turns a changed or unverified report into a fallback', async () => {
-  const { loadVerifiedSnapshot } = await import('../src/snapshot.ts')
+  const { loadVerifiedSnapshot } = await import('../src/core/snapshot')
   const before = [{ type: 'assistant', time: { created: 11 }, tokens: { input: 100 } }]
   const after = [...before, { type: 'compaction', status: 'completed' }]
   const snapshot = { capturedAt: 10, revision: 2 }

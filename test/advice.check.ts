@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compactionPressure, compactionBenefit, effectiveCompactionConfig } from '../src/advice.ts'
+import {
+  compactionPressure,
+  compactionBenefit,
+  effectiveCompactionConfig,
+} from '../src/core/advice'
 
 await test('merges compaction config entries in OpenCode order', () => {
   assert.deepEqual(

@@ -1,24 +1,5 @@
 {
   "kind": "health",
-  "finding_counts": {
-    "src/gui.tsx": {
-      "crap_moderate": {
-        "count": 2
-      }
-    }
-  },
-  "identity_finding_counts": {
-    "src/gui.tsx\u0000configFor": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src/gui.tsx\u0000fallbackModel": {
-      "crap_moderate": {
-        "count": 1
-      }
-    }
-  },
   "runtime_coverage_findings": [],
   "target_keys": ["src/estimate.ts:high impact"]
 }

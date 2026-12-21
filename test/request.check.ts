@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin'
-import server from '../src/index.ts'
-import { estimateRequestChars } from '../src/request.ts'
-import { ContextMeter } from '../src/rpc.ts'
+import server from '../src/server/index'
+import { estimateRequestChars } from '../src/core/request'
+import { ContextMeter } from '../src/server/rpc'
 
 await test('classifies instruction sources without counting the containing system part twice', () => {
   const tools = { read: { description: 'private description', input: { type: 'object' } } }

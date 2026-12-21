@@ -9,6 +9,11 @@ export interface RequestChars {
   }[]
 }
 
+export interface RequestSnapshot extends RequestChars {
+  readonly capturedAt: number
+  readonly revision: number
+}
+
 type Contributor = RequestChars['contributors'][number]
 
 interface InstructionSource {

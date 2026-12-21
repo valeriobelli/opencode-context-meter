@@ -16,5 +16,6 @@
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "scripts", "tui.ts"],
+  "exclude": ["src/gui"]
 }

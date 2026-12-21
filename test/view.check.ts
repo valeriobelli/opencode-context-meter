@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  fallbackModelRef,
   footerLabel,
   loadReport,
   meter,
   nextReportRequest,
   pageMarkdown,
+  reportPanel,
   resolveUsage,
+  sessionUsageMessages,
   settleReport,
   type ReportPages,
   type ReportSource,
   type ViewMessage,
-} from '../src/view.ts'
+} from '../src/core/view'
 
 const models = [
   { providerID: 'anthropic', id: 'claude-x', modelID: 'claude-x', limit: { context: 200_000 } },
@@ -201,5 +204,69 @@ await test("never keeps another session's report", () => {
     sessionKey: 'b',
     pages: null,
     stale: false,
+  })
+})
+
+void test('sessionUsageMessages maps desktop session usage to prompt tokens and its model', () => {
+  const messages = sessionUsageMessages({
+    usage: { input: 1_000, cacheRead: 4_000, cacheWrite: 500 },
+    usageProviderId: 'anthropic',
+    usageModelId: 'claude-x',
+    usageCreated: 42,
+  })
+  const usage = resolveUsage(messages, models, undefined)
+
+  assert.equal(usage.promptTokens, 5_500)
+  assert.equal(usage.contextLimit, 200_000)
+  assert.equal(messages[0]?.time.created, 42)
+})
+
+void test('sessionUsageMessages is empty before usage, so the fallback model applies', () => {
+  assert.deepEqual(sessionUsageMessages({}), [])
+  assert.deepEqual(sessionUsageMessages({ usage: { input: 1, cacheRead: 0, cacheWrite: 0 } }), [])
+})
+
+void test('fallbackModelRef prefers the composer model, then the session model', () => {
+  const session = { providerId: 'openai', modelId: 'gpt-y' }
+
+  assert.deepEqual(fallbackModelRef({ providerId: 'anthropic', modelId: 'claude-x' }, session), {
+    providerID: 'anthropic',
+    modelID: 'claude-x',
+  })
+  assert.deepEqual(fallbackModelRef(null, session), { providerID: 'openai', modelID: 'gpt-y' })
+  assert.equal(fallbackModelRef(undefined, {}), undefined)
+})
+
+void test('reportPanel shows a loader first, then pages with their notices', () => {
+  const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages
+
+  assert.deepEqual(reportPanel(undefined, false, true), {
+    notices: [],
+    loader: true,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel(undefined, true, false), {
+    notices: ['failed'],
+    loader: false,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel(undefined, true, true), {
+    notices: [],
+    loader: true,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel({ sessionKey: 's', pages: null, stale: false }, false, false), {
+    notices: ['changed'],
+    loader: false,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel({ sessionKey: 's', pages, stale: true }, true, true), {
+    notices: ['stale'],
+    loader: false,
+    pages,
   })
 })

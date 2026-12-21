@@ -1,4 +1,4 @@
-import { rankContributors, type CompositionEstimate, type Contributor } from './estimate.ts'
+import { rankContributors, type CompositionEstimate, type Contributor } from './estimate'
 
 export const formatTokens = (tokens: number) => {
   if (tokens >= 1_000_000) {

@@ -27,7 +27,6 @@
   },
   "files": [
     "src",
-    "dist",
     "tsconfig.json",
     "README.md",
     "LICENSE"
@@ -35,27 +34,26 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./tui": "./src/tui.tsx",
-    "./gui-experimental": "./dist/gui-experimental.cjs",
-    "./rpc": "./src/rpc.ts",
+    ".": "./src/server/index.ts",
+    "./tui": "./src/tui/index.tsx",
+    "./gui-experimental": "./src/plugin.toml",
+    "./rpc": "./src/server/rpc.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "vite build",
     "changeset": "changeset",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow && pnpm run build",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
     "fallow": "fallow --health-baseline .fallow-health.json --baseline-mode identity",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "prepare": "lefthook install",
-    "test": "node --test test/*.check.ts",
-    "typecheck": "tsc --noEmit",
-    "prepack": "vite build"
+    "test": "node --import ./test/resolve.ts --test test/*.check.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/gui",
+    "version-packages": "changeset version && node scripts/sync-plugin-version.ts"
   },
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",
@@ -63,8 +61,8 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@commitlint/types": "21.2.3",
-    "@opencode/plugin": "^2.4.3",
-    "@opentui/solid": "^0.9.4",
+    "@opencode/plugin": "^2.6.4",
+    "@opentui/solid": "^0.9.18",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "24.19.2",
     "fallow": "3.34.1",
@@ -73,12 +71,10 @@
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "solid-js": "^1.9.12",
-    "typescript": "7.0.2",
-    "vite": "^8.4.0",
-    "vite-plugin-solid": "^2.11.17"
+    "typescript": "7.0.2"
   },
   "peerDependencies": {
-    "@opencode/plugin": "^2.0.29",
+    "@opencode/plugin": "^2.6.0",
     "@opentui/solid": ">=0.6.6",
     "solid-js": "^1.9.12"
   },

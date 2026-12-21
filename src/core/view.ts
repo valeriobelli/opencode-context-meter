@@ -5,7 +5,7 @@ import {
   type CompactionConfig,
   type CompactionPressure,
   type PressureStatus,
-} from './advice.ts'
+} from './advice'
 import {
   contextComposition,
   estimateComposition,
@@ -17,10 +17,10 @@ import {
   type Contributor,
   type MessageLike,
   type PromptTokens,
-} from './estimate.ts'
-import { categoryRows, formatTokens } from './report.ts'
-import { loadVerifiedSnapshot } from './snapshot.ts'
-import type { RequestSnapshot } from './index.ts'
+} from './estimate'
+import { categoryRows, formatTokens } from './report'
+import { loadVerifiedSnapshot } from './snapshot'
+import type { RequestSnapshot } from './request'
 
 // UI-agnostic report logic shared by the TUI (./tui) and the desktop GUI (./gui-experimental).
 
@@ -125,6 +125,50 @@ export function resolveUsage(
 }
 
 export type Usage = ReturnType<typeof resolveUsage>
+
+/** Last-step usage as the app's session list reports it (OpenCode Desktop's `Session`). */
+export interface SessionUsageLike {
+  readonly usage?: {
+    readonly input: number
+    readonly cacheRead: number
+    readonly cacheWrite: number
+  }
+  readonly usageProviderId?: string
+  readonly usageModelId?: string
+  readonly usageCreated?: number
+}
+
+/** The model shown before any usage: the composer's choice when given, else the session's own. */
+export function fallbackModelRef(
+  composer: { readonly providerId: string; readonly modelId: string } | null | undefined,
+  session: { readonly providerId?: string; readonly modelId?: string },
+): ModelRefLike | undefined {
+  if (composer) {
+    return { providerID: composer.providerId, modelID: composer.modelId }
+  }
+
+  return session.providerId
+    ? { providerID: session.providerId, modelID: session.modelId }
+    : undefined
+}
+
+/** The session's last reported step as the single message `resolveUsage` reads. */
+export function sessionUsageMessages(session: SessionUsageLike): ViewMessage[] {
+  const { usage, usageProviderId } = session
+
+  if (!usage || !usageProviderId) {
+    return []
+  }
+
+  return [
+    {
+      type: 'assistant',
+      tokens: { input: usage.input, cache: { read: usage.cacheRead, write: usage.cacheWrite } },
+      model: { providerID: usageProviderId, modelID: session.usageModelId },
+      time: { created: session.usageCreated ?? 0 },
+    },
+  ]
+}
 
 function windowLine(
   report: CompositionEstimate,
@@ -399,4 +443,22 @@ export function settleReport(
   }
 
   return { sessionKey, pages, stale: false }
+}
+
+type PanelNotice = 'failed' | 'changed' | 'stale'
+
+/** What the desktop report panel shows: notices, a loader before the first result, and the pages. */
+export function reportPanel(latest: LoadedReport | undefined, failed: boolean, loading: boolean) {
+  const showFailure = failed && !loading
+  const notices: PanelNotice[] = showFailure ? ['failed'] : []
+
+  if (latest?.pages === null) {
+    notices.push('changed')
+  }
+
+  if (latest?.stale) {
+    notices.push('stale')
+  }
+
+  return { notices, loader: !latest && !showFailure, pages: latest?.pages ?? undefined }
 }

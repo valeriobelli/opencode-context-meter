@@ -15,6 +15,7 @@ import {
   resolveUsage,
   sessionUsageMessages,
   settleReport,
+  shouldStartReportLoad,
   type LoadedReport,
   type ModelInfoLike,
   type ReportPages,
@@ -178,7 +179,7 @@ export default plugin.defineWindow((ctx) => {
       session.busy,
     )
 
-    if (next !== state.request || !state.latest) {
+    if (shouldStartReportLoad(state, state.request, next)) {
       start(session, state, next)
     }
   }
@@ -259,6 +260,7 @@ export default plugin.defineWindow((ctx) => {
     id: PANEL_ID,
     title: I18n.T('panel.title'),
     icon: 'status',
+    launcher: false,
     onFocus: (props) => reloadIfOpen(Sessions.Get(props.sessionId)),
     render: (view, props) => {
       const session = Sessions.Get(props.sessionId)

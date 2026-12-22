@@ -11,6 +11,7 @@ import {
   resolveUsage,
   sessionUsageMessages,
   settleReport,
+  shouldStartReportLoad,
   type ReportPages,
   type ReportSource,
   type ViewMessage,
@@ -180,6 +181,19 @@ await test('reloads on a session switch or a refresh, even while running', () =>
   assert.equal(nextReportRequest(request('a', 's1'), other, true), other)
   assert.equal(nextReportRequest(request('a', 's1'), refreshed, true), refreshed)
   assert.equal(nextReportRequest(undefined, other, true), other)
+})
+
+await test('does not restart the first load on session events while it is still running', () => {
+  const first = request('a', 's1')
+
+  assert.equal(shouldStartReportLoad({ latest: undefined, loading: true }, first, first), false)
+})
+
+await test('loads when no report exists, and retries after a failure', () => {
+  const first = request('a', 's1')
+
+  assert.equal(shouldStartReportLoad({ latest: undefined, loading: false }, first, first), true)
+  assert.equal(shouldStartReportLoad({ latest: {}, loading: false }, first, first), false)
 })
 
 const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages

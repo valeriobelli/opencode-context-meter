@@ -424,6 +424,19 @@ export function nextReportRequest<R extends ReportRequest>(
   return running || previous.step === next.step ? previous : next
 }
 
+/**
+ * Decides whether a reload starts a load: on a changed request, and when no report exists yet but
+ * none is loading, so session events during the first load don't restart it. A failure (loading
+ * back to false, still no report) retries.
+ */
+export function shouldStartReportLoad(
+  state: { latest?: unknown; loading: boolean },
+  previous: ReportRequest | undefined,
+  next: ReportRequest,
+): boolean {
+  return next !== previous || (!state.latest && !state.loading)
+}
+
 export interface LoadedReport {
   readonly sessionKey: string
   /** `null` when the session changed while loading and there is no earlier report to keep. */

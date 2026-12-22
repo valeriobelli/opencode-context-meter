@@ -38,7 +38,7 @@ A bare `opencode-context-meter` stays on the version it installed; `@latest` let
 
 ### Requirements
 
-OpenCode 2.6 or later: the TUI, or OpenCode Desktop with GUI plugin support (developed against OpenCode 2.6.4; the GUI plugin API is experimental). Earlier Desktop releases loaded Electron `.cjs` GUI bundles, which this version no longer ships; use `opencode-context-meter@0.3` with them.
+OpenCode 2.6.4 or later: the TUI, or OpenCode Desktop with GUI plugin support (the GUI plugin API is experimental). Earlier Desktop releases loaded Electron `.cjs` GUI bundles, which this version no longer ships; use `opencode-context-meter@0.3` with them.
 
 ## How it works
 

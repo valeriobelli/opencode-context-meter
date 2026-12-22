@@ -334,8 +334,8 @@ export function footerLabel(report: CompositionEstimate, pressure: CompactionPre
 export interface ReportSource<M extends ViewMessage> {
   /** Raw `session.context` read: the active context, also used to detect changes while loading. */
   readServerMessages(): Promise<unknown>
-  /** The client's cached messages, used when the server read fails. */
-  cachedMessages(): readonly M[]
+  /** The client's cached messages, used when the server read fails. Without it, that failure fails the report. */
+  cachedMessages?(): readonly M[]
   models(): readonly ModelInfoLike[] | undefined
   fallbackModel(): ModelRefLike | undefined
   readConfig(): Promise<readonly Parameters<typeof effectiveCompactionConfig>[0][number][]>
@@ -350,7 +350,11 @@ async function readActiveMessages<M extends ViewMessage>(
     const res = await source.readServerMessages()
 
     return Array.isArray(res) ? (res as M[]) : []
-  } catch {
+  } catch (error) {
+    if (!source.cachedMessages) {
+      throw error
+    }
+
     return source.cachedMessages()
   }
 }

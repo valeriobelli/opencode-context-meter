@@ -133,6 +133,19 @@ await test('falls back to cached messages when the server read fails', async () 
   assert.equal(pages, null)
 })
 
+await test('fails with the server error when the read fails and there is no message cache', async () => {
+  const report = loadReport(
+    source([assistant(2, 49_000)], {
+      readServerMessages: async () => {
+        throw new Error('HTTP 403')
+      },
+      cachedMessages: undefined,
+    }),
+  )
+
+  await assert.rejects(report, { message: 'HTTP 403' })
+})
+
 await test('renders a page as Markdown with escaped contributor names', () => {
   const markdown = pageMarkdown({
     summary: 'line one\nline two',

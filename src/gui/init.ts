@@ -129,9 +129,6 @@ export default plugin.defineWindow((ctx) => {
       readServerMessages: async () =>
         (await get<{ data: unknown }>(`/api/session/${Server.EncodeUri(session.id)}/context`)).data,
       // The desktop keeps no message cache for plugins, so a failed context read fails the report.
-      cachedMessages: () => {
-        throw new Error('Session context unavailable')
-      },
       models: () => models?.data,
       fallbackModel: () => fallbackModel(session),
       readConfig: () => get(located('/api/config', session)),
@@ -160,7 +157,11 @@ export default plugin.defineWindow((ctx) => {
       const result = await readPages(session).then(
         (pages) => ({ pages }),
         (error: unknown) => {
-          console.warn('context-meter: could not load the report', error)
+          console.warn(
+            'context-meter: could not load the report',
+            { sessionId: session.id, serverId: session.serverId, attempt },
+            error,
+          )
 
           return undefined
         },

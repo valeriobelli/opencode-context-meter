@@ -14,6 +14,16 @@ export interface RequestSnapshot extends RequestChars {
   readonly revision: number
 }
 
+/** The server RPC that returns the latest `RequestSnapshot`; the server defines it, the clients call it. */
+export const COMPOSITION_RPC = { id: 'context-meter', method: 'composition' } as const
+
+/** The body of `POST /api/rpc/<id>/<method>`: the server leaves out `output` when the method returns nothing. */
+export interface RpcResponseBody<T> {
+  readonly output?: T
+}
+
+export const rpcOutput = <T>(body: RpcResponseBody<T | null>): T | null => body.output ?? null
+
 type Contributor = RequestChars['contributors'][number]
 
 interface InstructionSource {

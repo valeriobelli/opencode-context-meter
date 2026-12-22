@@ -1,7 +1,12 @@
 import plugin from '@opencode/plugin'
 import ui from '@opencode/ui'
-import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice'
-import type { RequestSnapshot } from '../core/request'
+import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice.ts'
+import {
+  COMPOSITION_RPC,
+  rpcOutput,
+  type RequestSnapshot,
+  type RpcResponseBody,
+} from '../core/request.ts'
 import {
   DIALOG_TITLE,
   REPORT_TABS,
@@ -21,9 +26,8 @@ import {
   type ReportPages,
   type ReportRequest,
   type ReportTab,
-} from '../core/view'
+} from '../core/view.ts'
 
-const RPC_ID = 'context-meter'
 const PANEL_ID = 'report'
 
 const toneFor = {
@@ -132,12 +136,14 @@ export default plugin.defineWindow((ctx) => {
       fallbackModel: () => fallbackModel(session),
       readConfig: () => get(located('/api/config', session)),
       readSnapshot: async () =>
-        jsonOf(
-          await Server.RpcAsync<RequestSnapshot | null>(
-            RPC_ID,
-            'composition',
-            { sessionID: session.id },
-            options,
+        rpcOutput(
+          jsonOf(
+            await Server.RpcAsync<RpcResponseBody<RequestSnapshot | null>>(
+              COMPOSITION_RPC.id,
+              COMPOSITION_RPC.method,
+              { sessionID: session.id },
+              options,
+            ),
           ),
         ),
       status: () => (Sessions.Get(session.id, session.serverId)?.busy ? 'running' : 'idle'),
@@ -151,17 +157,21 @@ export default plugin.defineWindow((ctx) => {
     changed.Fire()
 
     task.spawn(async () => {
-      const pages = await readPages(session).then(
-        (value) => ({ value }),
-        () => undefined,
+      const result = await readPages(session).then(
+        (pages) => ({ pages }),
+        (error: unknown) => {
+          console.warn('context-meter: could not load the report', error)
+
+          return undefined
+        },
       )
 
       if (state.attempt === attempt) {
-        if (pages) {
-          state.latest = settleReport(state.latest, sessionKey(session), pages.value)
+        if (result) {
+          state.latest = settleReport(state.latest, sessionKey(session), result.pages)
         }
 
-        Object.assign(state, { loading: false, failed: !pages })
+        Object.assign(state, { loading: false, failed: !result })
         changed.Fire()
       }
     })
@@ -204,8 +214,10 @@ export default plugin.defineWindow((ctx) => {
     }
   }
 
-  Sessions.Changed.Connect(reloadIfOpen)
-  Sessions.RoutedChanged.Connect(reloadIfOpen)
+  // Desktop 2.6.4 sends these signals a partial session, without `serverId` or `usageMessageId`,
+  // so read the full one.
+  Sessions.Changed.Connect(({ id }) => reloadIfOpen(Sessions.Get(id)))
+  Sessions.RoutedChanged.Connect(() => reloadIfOpen(Sessions.Routed()))
 
   const pill = (session: Session): ComposerPillView => {
     const usage = resolveUsage(
@@ -214,11 +226,14 @@ export default plugin.defineWindow((ctx) => {
       fallbackModel(session),
     )
     const { report, pressure } = meter(usage, configFor(session))
+    const label = footerLabel(report, pressure)
 
+    // Desktop tints only the icon, and reads `title` in place of the label.
     return {
-      label: footerLabel(report, pressure),
+      label,
+      icon: 'status',
       tone: toneFor[pressure.status],
-      title: I18n.T('pill.title'),
+      title: I18n.T('pill.title', { label }),
     }
   }
 
@@ -272,6 +287,10 @@ export default plugin.defineWindow((ctx) => {
       )
     },
   })
+
+  // A reload of the plugin doesn't focus an already-open panel again, and an idle session sends no
+  // event, so load it now.
+  task.defer(() => reloadIfOpen(Sessions.Routed()))
 
   const currentReport = (session: Session, state: ReportState) =>
     state.latest?.sessionKey === sessionKey(session) ? state.latest : undefined

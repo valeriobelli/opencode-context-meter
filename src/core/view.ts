@@ -5,7 +5,7 @@ import {
   type CompactionConfig,
   type CompactionPressure,
   type PressureStatus,
-} from './advice'
+} from './advice.ts'
 import {
   contextComposition,
   estimateComposition,
@@ -17,10 +17,10 @@ import {
   type Contributor,
   type MessageLike,
   type PromptTokens,
-} from './estimate'
-import { categoryRows, formatTokens } from './report'
-import { loadVerifiedSnapshot } from './snapshot'
-import type { RequestSnapshot } from './request'
+} from './estimate.ts'
+import { categoryRows, formatTokens } from './report.ts'
+import { loadVerifiedSnapshot } from './snapshot.ts'
+import type { RequestSnapshot } from './request.ts'
 
 // UI-agnostic report logic shared by the TUI (./tui) and the desktop GUI (./gui-experimental).
 
@@ -425,16 +425,17 @@ export function nextReportRequest<R extends ReportRequest>(
 }
 
 /**
- * Decides whether a reload starts a load: on a changed request, and when no report exists yet but
- * none is loading, so session events during the first load don't restart it. A failure (loading
- * back to false, still no report) retries.
+ * Decides whether a reload starts a load: on a changed request, and when no report exists yet and
+ * none is loading or has failed. Session events during the first load don't restart it, and after
+ * a failure only a changed request (a new step, or Refresh) retries, so the failure stays visible
+ * and a failing server isn't asked again on every session event.
  */
 export function shouldStartReportLoad(
-  state: { latest?: unknown; loading: boolean },
+  state: { latest?: unknown; loading: boolean; failed: boolean },
   previous: ReportRequest | undefined,
   next: ReportRequest,
 ): boolean {
-  return next !== previous || (!state.latest && !state.loading)
+  return next !== previous || (!state.latest && !state.loading && !state.failed)
 }
 
 export interface LoadedReport {

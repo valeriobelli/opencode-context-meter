@@ -51,7 +51,7 @@
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "prepare": "lefthook install",
-    "test": "node --import ./test/resolve.ts --test test/*.check.ts",
+    "test": "node --test test/*.check.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/gui",
     "version-packages": "changeset version && node scripts/sync-plugin-version.ts"
   },
@@ -75,7 +75,7 @@
   },
   "peerDependencies": {
     "@opencode/plugin": "^2.6.4",
-    "@opentui/solid": ">=0.6.6",
+    "@opentui/solid": ">=0.8.0",
     "solid-js": "^1.9.12"
   },
   "peerDependenciesMeta": {

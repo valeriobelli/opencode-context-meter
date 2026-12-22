@@ -63,7 +63,7 @@ export default defineConfig({
             patterns: [
               { regex: '^\\.\\./gui(/|$)', message: 'tui must not import gui.' },
               {
-                group: ['../server/*', '!../server/rpc'],
+                group: ['../server', '../server/*', '!../server/rpc.ts'],
                 message: 'tui may import only server/rpc.',
               },
             ],

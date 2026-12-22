@@ -59,7 +59,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-There is no build step. OpenCode Desktop loads only the folder that holds `plugin.toml`, so `src/` is that folder: it compiles `src/gui/init.ts` and the modules it imports, and ignores the rest. The code is split into `src/core` (shared report logic with no package imports), `src/server`, `src/tui` and `src/gui`. Each part imports from `core` and never from another part, except that the TUI imports the server's RPC definition; oxlint enforces this. Relative imports leave out the file extension, as Bun and OpenCode Desktop resolve them; the tests register a small resolver (`test/resolve.ts`) for Node.
+There is no build step. OpenCode Desktop loads only the folder that holds `plugin.toml`, so `src/` is that folder: it compiles `src/gui/init.ts` and the modules it imports, and ignores the rest. The code is split into `src/core` (shared report logic with no package imports), `src/server`, `src/tui` and `src/gui`. Each part imports from `core` and never from another part, except that the TUI imports the server's RPC definition; oxlint enforces this. Relative imports name the `.ts` or `.tsx` file, so Node, Bun and OpenCode Desktop resolve them the same way.
 
 To try a local checkout, add its absolute path to `plugins` in the global `opencode.jsonc`. After you pull or edit, there is nothing to build: run `/reload` in the TUI, or use **Reload** in Desktop's Settings › Extensions › Plugins. Desktop asks to enable the plugin again whenever its files change.
 

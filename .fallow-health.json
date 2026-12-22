@@ -1,5 +1,5 @@
 {
   "kind": "health",
   "runtime_coverage_findings": [],
-  "target_keys": ["src/estimate.ts:high impact"]
+  "target_keys": []
 }

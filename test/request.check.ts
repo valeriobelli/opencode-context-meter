@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Plugin } from '@opencode/plugin'
-import server from '../src/server/index'
-import { estimateRequestChars } from '../src/core/request'
-import { ContextMeter } from '../src/server/rpc'
+import server from '../src/server/index.ts'
+import { COMPOSITION_RPC, estimateRequestChars, rpcOutput } from '../src/core/request.ts'
+import { ContextMeter } from '../src/server/rpc.ts'
 
 await test('classifies instruction sources without counting the containing system part twice', () => {
   const tools = { read: { description: 'private description', input: { type: 'object' } } }
@@ -381,4 +381,24 @@ await test('stores only session-scoped primary aggregates and clears them on com
   await cleanup()
   hooks.context(input as never)
   assert.equal(await composition({ sessionID: 'a' }), null)
+})
+
+await test('reads the snapshot out of the RPC response envelope the server sends', () => {
+  const snapshot = {
+    skillChars: 1,
+    toolDefinitionChars: 2,
+    systemChars: 3,
+    contributors: [],
+    capturedAt: 10,
+    revision: 2,
+  }
+
+  assert.deepEqual(rpcOutput({ output: snapshot }), snapshot)
+  assert.equal(rpcOutput({ output: null }), null)
+  assert.equal(rpcOutput({}), null)
+})
+
+await test('the server defines the RPC under the id and method the clients call', () => {
+  assert.equal(ContextMeter.id, COMPOSITION_RPC.id)
+  assert.ok(COMPOSITION_RPC.method in ContextMeter.methods)
 })

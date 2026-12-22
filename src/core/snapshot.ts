@@ -1,4 +1,4 @@
-import { findAssistantUsage, snapshotMatchesUsage, type PromptTokens } from './estimate'
+import { findAssistantUsage, snapshotMatchesUsage, type PromptTokens } from './estimate.ts'
 
 export async function loadVerifiedSnapshot<
   T extends { readonly capturedAt: number; readonly revision: number },

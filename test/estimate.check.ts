@@ -10,7 +10,7 @@ import {
   promptMessages,
   snapshotMatchesUsage,
   promptTokensFromUsage,
-} from '../src/core/estimate'
+} from '../src/core/estimate.ts'
 
 await test('uses the same visible and hidden counts for category totals and contributor scaling', () => {
   const messages = [{ type: 'skill', name: 'review', text: 'body' }]

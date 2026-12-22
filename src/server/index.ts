@@ -1,6 +1,6 @@
 import { Plugin } from '@opencode/plugin'
-import { estimateRequestChars, type RequestSnapshot } from '../core/request'
-import { ContextMeter } from './rpc'
+import { estimateRequestChars, type RequestSnapshot } from '../core/request.ts'
+import { ContextMeter } from './rpc.ts'
 
 export type { RequestSnapshot }
 

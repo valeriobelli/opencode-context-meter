@@ -6,5 +6,5 @@
   "panel.changed": "The session changed while loading. Refresh for an updated report.",
   "panel.failed": "Unable to read context usage for this session.",
   "panel.stale": "Showing the last complete report: the session changed while loading.",
-  "pill.title": "Context window usage and compaction pressure"
+  "pill.title": "Context window usage and compaction pressure: {{label}}"
 }

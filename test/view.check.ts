@@ -15,7 +15,7 @@ import {
   type ReportPages,
   type ReportSource,
   type ViewMessage,
-} from '../src/core/view'
+} from '../src/core/view.ts'
 
 const models = [
   { providerID: 'anthropic', id: 'claude-x', modelID: 'claude-x', limit: { context: 200_000 } },
@@ -186,14 +186,33 @@ await test('reloads on a session switch or a refresh, even while running', () =>
 await test('does not restart the first load on session events while it is still running', () => {
   const first = request('a', 's1')
 
-  assert.equal(shouldStartReportLoad({ latest: undefined, loading: true }, first, first), false)
+  assert.equal(
+    shouldStartReportLoad({ latest: undefined, loading: true, failed: false }, first, first),
+    false,
+  )
 })
 
-await test('loads when no report exists, and retries after a failure', () => {
+await test('loads when no report exists yet, and not again once a report exists', () => {
   const first = request('a', 's1')
 
-  assert.equal(shouldStartReportLoad({ latest: undefined, loading: false }, first, first), true)
-  assert.equal(shouldStartReportLoad({ latest: {}, loading: false }, first, first), false)
+  assert.equal(
+    shouldStartReportLoad({ latest: undefined, loading: false, failed: false }, first, first),
+    true,
+  )
+
+  assert.equal(
+    shouldStartReportLoad({ latest: {}, loading: false, failed: false }, first, first),
+    false,
+  )
+})
+
+await test('after a failure, retries on a new step or a refresh but not on an unrelated session event', () => {
+  const failed = { latest: undefined, loading: false, failed: true }
+  const first = request('a', 's1')
+
+  assert.equal(shouldStartReportLoad(failed, first, first), false)
+  assert.equal(shouldStartReportLoad(failed, first, request('a', 's2')), true)
+  assert.equal(shouldStartReportLoad(failed, first, request('a', 's1', 1)), true)
 })
 
 const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages

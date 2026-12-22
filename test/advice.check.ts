@@ -4,7 +4,7 @@ import {
   compactionPressure,
   compactionBenefit,
   effectiveCompactionConfig,
-} from '../src/core/advice'
+} from '../src/core/advice.ts'
 
 await test('merges compaction config entries in OpenCode order', () => {
   assert.deepEqual(

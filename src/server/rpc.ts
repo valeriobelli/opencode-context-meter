@@ -1,9 +1,10 @@
 import { Rpc } from '@opencode/plugin/rpc'
+import { COMPOSITION_RPC } from '../core/request.ts'
 
 export const ContextMeter = Rpc.define({
-  id: 'context-meter',
+  id: COMPOSITION_RPC.id,
   methods: {
-    composition: {
+    [COMPOSITION_RPC.method]: {
       input: {
         type: 'object',
         properties: { sessionID: { type: 'string', minLength: 1 } },

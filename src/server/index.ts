@@ -1,11 +1,8 @@
 import { Plugin } from '@opencode/plugin'
-import { estimateRequestChars, type RequestChars } from './request.ts'
+import { estimateRequestChars, type RequestSnapshot } from '../core/request.ts'
 import { ContextMeter } from './rpc.ts'
 
-export interface RequestSnapshot extends RequestChars {
-  readonly capturedAt: number
-  readonly revision: number
-}
+export type { RequestSnapshot }
 
 export default Plugin.define({
   id: 'context-meter',

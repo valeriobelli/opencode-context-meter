@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  fallbackModelRef,
   footerLabel,
   loadReport,
   meter,
   nextReportRequest,
   pageMarkdown,
+  reportPanel,
   resolveUsage,
+  sessionUsageMessages,
   settleReport,
+  shouldStartReportLoad,
   type ReportPages,
   type ReportSource,
   type ViewMessage,
-} from '../src/view.ts'
+} from '../src/core/view.ts'
 
 const models = [
   { providerID: 'anthropic', id: 'claude-x', modelID: 'claude-x', limit: { context: 200_000 } },
@@ -129,6 +133,19 @@ await test('falls back to cached messages when the server read fails', async () 
   assert.equal(pages, null)
 })
 
+await test('fails with the server error when the read fails and there is no message cache', async () => {
+  const report = loadReport(
+    source([assistant(2, 49_000)], {
+      readServerMessages: async () => {
+        throw new Error('HTTP 403')
+      },
+      cachedMessages: undefined,
+    }),
+  )
+
+  await assert.rejects(report, { message: 'HTTP 403' })
+})
+
 await test('renders a page as Markdown with escaped contributor names', () => {
   const markdown = pageMarkdown({
     summary: 'line one\nline two',
@@ -179,6 +196,38 @@ await test('reloads on a session switch or a refresh, even while running', () =>
   assert.equal(nextReportRequest(undefined, other, true), other)
 })
 
+await test('does not restart the first load on session events while it is still running', () => {
+  const first = request('a', 's1')
+
+  assert.equal(
+    shouldStartReportLoad({ latest: undefined, loading: true, failed: false }, first, first),
+    false,
+  )
+})
+
+await test('loads when no report exists yet, and not again once a report exists', () => {
+  const first = request('a', 's1')
+
+  assert.equal(
+    shouldStartReportLoad({ latest: undefined, loading: false, failed: false }, first, first),
+    true,
+  )
+
+  assert.equal(
+    shouldStartReportLoad({ latest: {}, loading: false, failed: false }, first, first),
+    false,
+  )
+})
+
+await test('after a failure, retries on a new step or a refresh but not on an unrelated session event', () => {
+  const failed = { latest: undefined, loading: false, failed: true }
+  const first = request('a', 's1')
+
+  assert.equal(shouldStartReportLoad(failed, first, first), false)
+  assert.equal(shouldStartReportLoad(failed, first, request('a', 's2')), true)
+  assert.equal(shouldStartReportLoad(failed, first, request('a', 's1', 1)), true)
+})
+
 const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages
 
 await test('keeps the previous complete report when a reload cannot be verified', () => {
@@ -201,5 +250,69 @@ await test("never keeps another session's report", () => {
     sessionKey: 'b',
     pages: null,
     stale: false,
+  })
+})
+
+void test('sessionUsageMessages maps desktop session usage to prompt tokens and its model', () => {
+  const messages = sessionUsageMessages({
+    usage: { input: 1_000, cacheRead: 4_000, cacheWrite: 500 },
+    usageProviderId: 'anthropic',
+    usageModelId: 'claude-x',
+    usageCreated: 42,
+  })
+  const usage = resolveUsage(messages, models, undefined)
+
+  assert.equal(usage.promptTokens, 5_500)
+  assert.equal(usage.contextLimit, 200_000)
+  assert.equal(messages[0]?.time.created, 42)
+})
+
+void test('sessionUsageMessages is empty before usage, so the fallback model applies', () => {
+  assert.deepEqual(sessionUsageMessages({}), [])
+  assert.deepEqual(sessionUsageMessages({ usage: { input: 1, cacheRead: 0, cacheWrite: 0 } }), [])
+})
+
+void test('fallbackModelRef prefers the composer model, then the session model', () => {
+  const session = { providerId: 'openai', modelId: 'gpt-y' }
+
+  assert.deepEqual(fallbackModelRef({ providerId: 'anthropic', modelId: 'claude-x' }, session), {
+    providerID: 'anthropic',
+    modelID: 'claude-x',
+  })
+  assert.deepEqual(fallbackModelRef(null, session), { providerID: 'openai', modelID: 'gpt-y' })
+  assert.equal(fallbackModelRef(undefined, {}), undefined)
+})
+
+void test('reportPanel shows a loader first, then pages with their notices', () => {
+  const pages = { Overview: { categories: [], notes: [] } } as unknown as ReportPages
+
+  assert.deepEqual(reportPanel(undefined, false, true), {
+    notices: [],
+    loader: true,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel(undefined, true, false), {
+    notices: ['failed'],
+    loader: false,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel(undefined, true, true), {
+    notices: [],
+    loader: true,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel({ sessionKey: 's', pages: null, stale: false }, false, false), {
+    notices: ['changed'],
+    loader: false,
+    pages: undefined,
+  })
+
+  assert.deepEqual(reportPanel({ sessionKey: 's', pages, stale: true }, true, true), {
+    notices: ['stale'],
+    loader: false,
+    pages,
   })
 })

@@ -1,9 +1,9 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { createSignal, For, Show } from 'solid-js'
-import { effectiveCompactionConfig, type CompactionConfig } from './advice.ts'
-import { ContextMeter } from './rpc.ts'
-import type { RequestSnapshot } from './index.ts'
+import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice.ts'
+import { ContextMeter } from '../server/rpc.ts'
+import type { RequestSnapshot } from '../core/request.ts'
 import {
   DIALOG_TITLE,
   REPORT_TABS,
@@ -14,7 +14,7 @@ import {
   resolveUsage,
   type ModelRefLike,
   type ReportPages,
-} from './view.ts'
+} from '../core/view.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
 type Location = NonNullable<TuiContext['location']>

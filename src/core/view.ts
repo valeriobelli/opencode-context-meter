@@ -20,7 +20,7 @@ import {
 } from './estimate.ts'
 import { categoryRows, formatTokens } from './report.ts'
 import { loadVerifiedSnapshot } from './snapshot.ts'
-import type { RequestSnapshot } from './index.ts'
+import type { RequestSnapshot } from './request.ts'
 
 // UI-agnostic report logic shared by the TUI (./tui) and the desktop GUI (./gui-experimental).
 
@@ -125,6 +125,50 @@ export function resolveUsage(
 }
 
 export type Usage = ReturnType<typeof resolveUsage>
+
+/** Last-step usage as the app's session list reports it (OpenCode Desktop's `Session`). */
+export interface SessionUsageLike {
+  readonly usage?: {
+    readonly input: number
+    readonly cacheRead: number
+    readonly cacheWrite: number
+  }
+  readonly usageProviderId?: string
+  readonly usageModelId?: string
+  readonly usageCreated?: number
+}
+
+/** The model shown before any usage: the composer's choice when given, else the session's own. */
+export function fallbackModelRef(
+  composer: { readonly providerId: string; readonly modelId: string } | null | undefined,
+  session: { readonly providerId?: string; readonly modelId?: string },
+): ModelRefLike | undefined {
+  if (composer) {
+    return { providerID: composer.providerId, modelID: composer.modelId }
+  }
+
+  return session.providerId
+    ? { providerID: session.providerId, modelID: session.modelId }
+    : undefined
+}
+
+/** The session's last reported step as the single message `resolveUsage` reads. */
+export function sessionUsageMessages(session: SessionUsageLike): ViewMessage[] {
+  const { usage, usageProviderId } = session
+
+  if (!usage || !usageProviderId) {
+    return []
+  }
+
+  return [
+    {
+      type: 'assistant',
+      tokens: { input: usage.input, cache: { read: usage.cacheRead, write: usage.cacheWrite } },
+      model: { providerID: usageProviderId, modelID: session.usageModelId },
+      time: { created: session.usageCreated ?? 0 },
+    },
+  ]
+}
 
 function windowLine(
   report: CompositionEstimate,
@@ -290,8 +334,8 @@ export function footerLabel(report: CompositionEstimate, pressure: CompactionPre
 export interface ReportSource<M extends ViewMessage> {
   /** Raw `session.context` read: the active context, also used to detect changes while loading. */
   readServerMessages(): Promise<unknown>
-  /** The client's cached messages, used when the server read fails. */
-  cachedMessages(): readonly M[]
+  /** The client's cached messages, used when the server read fails. Without it, that failure fails the report. */
+  cachedMessages?(): readonly M[]
   models(): readonly ModelInfoLike[] | undefined
   fallbackModel(): ModelRefLike | undefined
   readConfig(): Promise<readonly Parameters<typeof effectiveCompactionConfig>[0][number][]>
@@ -306,7 +350,11 @@ async function readActiveMessages<M extends ViewMessage>(
     const res = await source.readServerMessages()
 
     return Array.isArray(res) ? (res as M[]) : []
-  } catch {
+  } catch (error) {
+    if (!source.cachedMessages) {
+      throw error
+    }
+
     return source.cachedMessages()
   }
 }
@@ -380,6 +428,20 @@ export function nextReportRequest<R extends ReportRequest>(
   return running || previous.step === next.step ? previous : next
 }
 
+/**
+ * Decides whether a reload starts a load: on a changed request, and when no report exists yet and
+ * none is loading or has failed. Session events during the first load don't restart it, and after
+ * a failure only a changed request (a new step, or Refresh) retries, so the failure stays visible
+ * and a failing server isn't asked again on every session event.
+ */
+export function shouldStartReportLoad(
+  state: { latest?: unknown; loading: boolean; failed: boolean },
+  previous: ReportRequest | undefined,
+  next: ReportRequest,
+): boolean {
+  return next !== previous || (!state.latest && !state.loading && !state.failed)
+}
+
 export interface LoadedReport {
   readonly sessionKey: string
   /** `null` when the session changed while loading and there is no earlier report to keep. */
@@ -399,4 +461,22 @@ export function settleReport(
   }
 
   return { sessionKey, pages, stale: false }
+}
+
+type PanelNotice = 'failed' | 'changed' | 'stale'
+
+/** What the desktop report panel shows: notices, a loader before the first result, and the pages. */
+export function reportPanel(latest: LoadedReport | undefined, failed: boolean, loading: boolean) {
+  const showFailure = failed && !loading
+  const notices: PanelNotice[] = showFailure ? ['failed'] : []
+
+  if (latest?.pages === null) {
+    notices.push('changed')
+  }
+
+  if (latest?.stale) {
+    notices.push('stale')
+  }
+
+  return { notices, loader: !latest && !showFailure, pages: latest?.pages ?? undefined }
 }

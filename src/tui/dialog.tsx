@@ -36,8 +36,7 @@ interface DialogProps {
 
 const modes: readonly ChartMode[] = ['added', 'total', 'cache']
 const modeLabels = { added: 'Added', total: 'Total', cache: 'Cache' }
-const blocks = ' ▁▂▃▄▅▆▇█'
-const scrollbarPadding = 2
+const blocks = ' ▁▂▃▄▅▆▇'
 const rowID = (key: string) => `context-meter-row:${key}`
 
 function colorFor(theme: Theme, color: Row['color']) {
@@ -100,14 +99,34 @@ function UsageHeader(props: {
   )
 }
 
+interface PaintRun {
+  text: string
+  fg?: ReturnType<typeof colorFor>
+  bg?: ReturnType<typeof colorFor>
+}
+
+function PaintLine(props: { runs: PaintRun[] }) {
+  return (
+    <box flexDirection="row">
+      <For each={props.runs}>
+        {(run) => (
+          <text fg={run.fg} bg={run.bg} width={run.text.length} flexShrink={0} wrapMode="none">
+            {run.text}
+          </text>
+        )}
+      </For>
+    </box>
+  )
+}
+
 function barParts(theme: Theme, bar: Bar) {
-  const segments = bar.segments.map(({ width, color }) => ({
-    text: '█'.repeat(width),
-    fg: colorFor(theme, color),
+  const segments: PaintRun[] = bar.segments.map(({ width, color }) => ({
+    text: ' '.repeat(width),
+    bg: colorFor(theme, color),
   }))
 
   if (segments.length === 0) {
-    segments.push({ text: '█'.repeat(bar.used), fg: theme.text.muted })
+    segments.push({ text: ' '.repeat(bar.used), bg: theme.text.muted })
   }
 
   segments.push({ text: '·'.repeat(bar.track), fg: theme.text.faint })
@@ -115,19 +134,20 @@ function barParts(theme: Theme, bar: Bar) {
   let offset = 0
 
   return segments
-    .flatMap(({ text, fg }) => {
+    .flatMap((run) => {
+      const { text } = run
       const marker = column - offset
 
       offset += text.length
 
       if (marker < 0 || marker >= text.length) {
-        return [{ text, fg }]
+        return [run]
       }
 
       return [
-        { text: text.slice(0, marker), fg },
+        { ...run, text: text.slice(0, marker) },
         { text: '│', fg: theme.text.muted },
-        { text: text.slice(marker + 1), fg },
+        { ...run, text: text.slice(marker + 1) },
       ]
     })
     .filter(({ text }) => text.length > 0)
@@ -136,15 +156,7 @@ function barParts(theme: Theme, bar: Bar) {
 function StackedBar(props: { theme: Theme; bar: Bar }) {
   return (
     <box>
-      <box flexDirection="row">
-        <For each={barParts(props.theme, props.bar)}>
-          {(part) => (
-            <text fg={part.fg} flexShrink={0} wrapMode="none">
-              {part.text}
-            </text>
-          )}
-        </For>
-      </box>
+      <PaintLine runs={barParts(props.theme, props.bar)} />
       <Show when={props.bar.marker}>
         {(marker) => (
           <text fg={props.theme.text.muted} wrapMode="none" height={1}>
@@ -169,6 +181,46 @@ function chartCaption(chart: ReturnType<typeof buildChart>, width: number) {
   )
 }
 
+function appendRun(runs: PaintRun[], run: PaintRun) {
+  const previous = runs.at(-1)
+
+  if (previous && previous.fg === run.fg && previous.bg === run.bg) {
+    previous.text += run.text
+  } else {
+    runs.push(run)
+  }
+}
+
+function chartFill(theme: Theme, color: Row['color'], eighths: number, width: number): PaintRun {
+  if (eighths === 0) {
+    return { text: ' '.repeat(width) }
+  }
+
+  const ink = colorFor(theme, color)
+
+  return eighths === 8
+    ? { text: ' '.repeat(width), bg: ink }
+    : { text: blocks.charAt(eighths).repeat(width), fg: ink }
+}
+
+function chartRuns(theme: Theme, chart: ReturnType<typeof buildChart>, row: number): PaintRun[] {
+  const runs: PaintRun[] = []
+  const width = chart.cellWidth - chart.gap
+  const gap = ' '.repeat(chart.gap)
+
+  for (const column of chart.columns) {
+    const eighths = Math.max(0, Math.min(8, column.level - 8 * row))
+
+    appendRun(runs, chartFill(theme, column.color, eighths, width))
+
+    if (gap) {
+      appendRun(runs, { text: gap })
+    }
+  }
+
+  return runs
+}
+
 function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode: ChartMode }) {
   const { theme } = props
   const drawnWidth = () => props.chart.columns.length * props.chart.cellWidth
@@ -191,26 +243,7 @@ function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode
       </box>
       <Show when={!props.chart.empty} fallback={<text fg={theme.text.muted}>No steps yet</text>}>
         <For each={[2, 1, 0]}>
-          {(row) => (
-            <box flexDirection="row">
-              <For each={props.chart.columns}>
-                {(column) => {
-                  const block = blocks.charAt(Math.max(0, Math.min(8, column.level - 8 * row)))
-
-                  return (
-                    <text
-                      fg={colorFor(theme, column.color)}
-                      width={props.chart.cellWidth}
-                      flexShrink={0}
-                    >
-                      {block.repeat(props.chart.cellWidth - props.chart.gap) +
-                        ' '.repeat(props.chart.gap)}
-                    </text>
-                  )
-                }}
-              </For>
-            </box>
-          )}
+          {(row) => <PaintLine runs={chartRuns(theme, props.chart, row)} />}
         </For>
         <text fg={theme.text.muted} width={drawnWidth()} wrapMode="none" truncate>
           {chartCaption(props.chart, drawnWidth())}
@@ -473,12 +506,20 @@ function UsageDialog(props: DialogProps) {
   const { context, store, sessionID, version } = props
   const { theme } = context
   const dimensions = useTerminalDimensions()
-  const [width, setWidth] = createSignal(Math.max(1, context.renderer.width - 4 - scrollbarPadding))
+  const [width, setWidth] = createSignal(Math.max(1, context.renderer.width - 4))
+  const [overflows, setOverflows] = createSignal(false)
   const [config, setConfig] = createSignal<CompactionConfig>()
   const [mode, setMode] = createSignal<ChartMode>('added')
   const [cursor, setCursor] = createSignal<string>()
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
-  let scrollbox: { scrollChildIntoView(child: string): void } | undefined
+  let scrollbox:
+    | {
+        scrollChildIntoView(child: string): void
+        scrollTo(position: number): void
+        scrollHeight: number
+        viewport: { height: number }
+      }
+    | undefined
 
   const view = createMemo(() => {
     version()
@@ -500,15 +541,28 @@ function UsageDialog(props: DialogProps) {
     on(keys, (next, previous) => setCursor((key) => remapCursor(previous ?? [], next, key))),
   )
 
-  function moveCursor(delta: number) {
+  function updateOverflow() {
+    if (scrollbox) {
+      setOverflows(scrollbox.scrollHeight > scrollbox.viewport.height)
+    }
+  }
+
+  function moveCursor(delta: number, edge: number) {
     const current = keys()
-    const index = Math.max(0, Math.min(current.indexOf(cursor()!) + delta, current.length - 1))
+    const position = current.indexOf(cursor()!)
+    const index = Math.max(0, Math.min(position + delta, current.length - 1))
     const key = current[index]
 
     setCursor(key)
 
-    if (key !== undefined) {
-      scrollbox?.scrollChildIntoView(rowID(key))
+    if (!scrollbox) {
+      return
+    }
+
+    if (key === undefined || index === position) {
+      scrollbox.scrollTo(edge)
+    } else {
+      scrollbox.scrollChildIntoView(rowID(key))
     }
   }
 
@@ -531,8 +585,8 @@ function UsageDialog(props: DialogProps) {
   }
 
   const keyActions = new Map<string, () => void>([
-    ['up', () => moveCursor(-1)],
-    ['down', () => moveCursor(1)],
+    ['up', () => moveCursor(-1, 0)],
+    ['down', () => moveCursor(1, Infinity)],
     ['left', () => changeMode(-1)],
     ['right', () => changeMode(1)],
     ['return', toggleRow],
@@ -565,14 +619,16 @@ function UsageDialog(props: DialogProps) {
         }}
         focused
         maxHeight={Math.max(3, dimensions().height - 10)}
+        verticalScrollbarOptions={{ visible: false }}
+        contentOptions={{ onSizeChange: updateOverflow }}
+        viewportOptions={{ onSizeChange: updateOverflow }}
         onKeyDown={onKeyDown}
       >
         <box
           width="100%"
-          paddingRight={scrollbarPadding}
           gap={1}
           onSizeChange={function () {
-            setWidth(Math.max(1, this.width - scrollbarPadding))
+            setWidth(Math.max(1, this.width))
           }}
         >
           <Show when={usage()} fallback={<StatusMessage theme={theme} view={view()} />}>
@@ -606,6 +662,7 @@ function UsageDialog(props: DialogProps) {
       </scrollbox>
       <text fg={theme.text.muted}>
         ↑/↓ select · Enter expand · ←/→ chart · r retry · e export · c copy · Esc close
+        {overflows() ? ' · PgUp/PgDn scroll' : ''}
       </text>
     </box>
   )

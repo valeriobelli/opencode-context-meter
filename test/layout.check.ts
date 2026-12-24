@@ -152,6 +152,12 @@ await test('adds unattributed tokens and distributes displayed percentages to ex
   assert.deepEqual(percentages(thirds), [34, 33, 33])
 })
 
+await test('uses the singular directory label for one local AGENTS.md directory', () => {
+  const usage = example([bucket('agents_local', 100, { count: 1 })])
+
+  assert.equal(rowsFor(usage)[0]?.label, 'AGENTS.md (1 dir)')
+})
+
 await test('scales with largest remainders up to and including exactly 115% of measured', () => {
   const scaled = example([bucket('shell', 60), bucket('chat', 50)])
   const boundary = example([bucket('shell', 70), bucket('chat', 45)])
@@ -324,6 +330,23 @@ await test('uses the exact column boundaries, per-mode values, and merged primar
   )
   assert.equal(added?.left, '#1 · 40')
   assert.equal(added?.right, '#5 · 30')
+})
+
+await test('stretches chart cells to the width and adds a gap only for cells at least three wide', () => {
+  const cases = [
+    { steps: 12, columns: 12, cellWidth: 6, gap: 1 },
+    { steps: 200, columns: 80, cellWidth: 1, gap: 0 },
+    { steps: 30, columns: 30, cellWidth: 2, gap: 0 },
+  ]
+
+  for (const { steps, columns, cellWidth, gap } of cases) {
+    const usage = { ...example(), steps: Array.from({ length: steps }, () => step(10)) }
+    const chart = buildChart(usage, 'added', 80)
+
+    assert.equal(chart.columns.length, columns)
+    assert.equal(chart.cellWidth, cellWidth)
+    assert.equal(chart.gap, gap)
+  }
 })
 
 await test('excludes and caps the first column at four columns, but includes it at three', () => {

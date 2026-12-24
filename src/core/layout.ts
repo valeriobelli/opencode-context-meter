@@ -55,6 +55,8 @@ interface Rows {
 
 interface Chart {
   columns: { level: number; color: ColorRole; negative: boolean }[]
+  cellWidth: number
+  gap: number
   left: string
   peak: string
   right: string
@@ -113,7 +115,7 @@ export function paletteIndex(index: number, size: number): number | undefined {
 
 function bucketLabel(bucket: Bucket): string {
   if (bucket.id === 'agents_local') {
-    return `AGENTS.md (${bucket.count} dirs)`
+    return `AGENTS.md (${bucket.count} ${bucket.count === 1 ? 'dir' : 'dirs'})`
   }
 
   return bucketTable.get(bucket.id)?.label ?? bucket.id
@@ -383,11 +385,12 @@ export function buildChart(usage: ServerUsage, mode: ChartMode, width: number): 
   const count = Math.min(steps.length, width)
 
   if (count <= 0) {
-    return { columns: [], left: '', peak: '', right: '', empty: true }
+    return { columns: [], cellWidth: 1, gap: 0, left: '', peak: '', right: '', empty: true }
   }
 
   const bins = Array.from({ length: count }, (_, column) => chartBin(steps, count, column, mode))
   const scale = bins.slice(count >= 4 ? 1 : 0).reduce((peak, bin) => Math.max(peak, bin.value), 0)
+  const cellWidth = Math.max(1, Math.floor(width / count))
 
   return {
     columns: bins.map(({ value, negative, color }) => ({
@@ -395,6 +398,8 @@ export function buildChart(usage: ServerUsage, mode: ChartMode, width: number): 
       negative,
       color,
     })),
+    cellWidth,
+    gap: cellWidth >= 3 ? 1 : 0,
     left: `#1 · ${formatTokens(steps[0]!.prompt)}`,
     peak: peakLabel(scale, mode),
     right: `#${steps.length} · ${formatTokens(steps.at(-1)!.prompt)}`,

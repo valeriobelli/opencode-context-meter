@@ -37,6 +37,7 @@ interface DialogProps {
 const modes: readonly ChartMode[] = ['added', 'total', 'cache']
 const modeLabels = { added: 'Added', total: 'Total', cache: 'Cache' }
 const blocks = ' ▁▂▃▄▅▆▇█'
+const scrollbarPadding = 2
 const rowID = (key: string) => `context-meter-row:${key}`
 
 function colorFor(theme: Theme, color: Row['color']) {
@@ -168,13 +169,9 @@ function chartCaption(chart: ReturnType<typeof buildChart>, width: number) {
   )
 }
 
-function Chart(props: {
-  theme: Theme
-  chart: ReturnType<typeof buildChart>
-  mode: ChartMode
-  width: number
-}) {
+function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode: ChartMode }) {
   const { theme } = props
+  const drawnWidth = () => props.chart.columns.length * props.chart.cellWidth
 
   return (
     <box>
@@ -197,17 +194,26 @@ function Chart(props: {
           {(row) => (
             <box flexDirection="row">
               <For each={props.chart.columns}>
-                {(column) => (
-                  <text fg={colorFor(theme, column.color)} width={1} flexShrink={0}>
-                    {blocks[Math.max(0, Math.min(8, column.level - 8 * row))]}
-                  </text>
-                )}
+                {(column) => {
+                  const block = blocks.charAt(Math.max(0, Math.min(8, column.level - 8 * row)))
+
+                  return (
+                    <text
+                      fg={colorFor(theme, column.color)}
+                      width={props.chart.cellWidth}
+                      flexShrink={0}
+                    >
+                      {block.repeat(props.chart.cellWidth - props.chart.gap) +
+                        ' '.repeat(props.chart.gap)}
+                    </text>
+                  )
+                }}
               </For>
             </box>
           )}
         </For>
-        <text fg={theme.text.muted} wrapMode="none" truncate>
-          {chartCaption(props.chart, props.width)}
+        <text fg={theme.text.muted} width={drawnWidth()} wrapMode="none" truncate>
+          {chartCaption(props.chart, drawnWidth())}
         </text>
       </Show>
     </box>
@@ -467,7 +473,7 @@ function UsageDialog(props: DialogProps) {
   const { context, store, sessionID, version } = props
   const { theme } = context
   const dimensions = useTerminalDimensions()
-  const [width, setWidth] = createSignal(Math.max(1, context.renderer.width - 4))
+  const [width, setWidth] = createSignal(Math.max(1, context.renderer.width - 4 - scrollbarPadding))
   const [config, setConfig] = createSignal<CompactionConfig>()
   const [mode, setMode] = createSignal<ChartMode>('added')
   const [cursor, setCursor] = createSignal<string>()
@@ -563,9 +569,10 @@ function UsageDialog(props: DialogProps) {
       >
         <box
           width="100%"
+          paddingRight={scrollbarPadding}
           gap={1}
           onSizeChange={function () {
-            setWidth(Math.max(1, this.width))
+            setWidth(Math.max(1, this.width - scrollbarPadding))
           }}
         >
           <Show when={usage()} fallback={<StatusMessage theme={theme} view={view()} />}>
@@ -583,7 +590,7 @@ function UsageDialog(props: DialogProps) {
                     view={view()!}
                   />
                   <Show when={bar()}>{(value) => <StackedBar theme={theme} bar={value()} />}</Show>
-                  <Chart theme={theme} chart={chart()} mode={mode()} width={width()} />
+                  <Chart theme={theme} chart={chart()} mode={mode()} />
                   <BucketGroups
                     theme={theme}
                     rows={rows()!}
@@ -619,7 +626,7 @@ export function showUsageDialog(props: DialogProps): () => void {
   )
 
   if (open) {
-    dialog.set({ size: 'large', centered: true })
+    dialog.set({ size: 'xlarge', centered: true })
   }
 
   return () => {

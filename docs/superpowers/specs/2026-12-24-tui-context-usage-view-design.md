@@ -169,7 +169,7 @@ Setup & rules                                                    45.0k
 - Cache hit = `cache.session.cacheRead / (cache.session.input + cache.session.cacheRead + cache.session.cacheWrite)`, two decimal places, as Desktop. If the denominator is 0, show `Cache hit --`.
 - Pressure from `resolvePressure` with `tokens = window.measured` and the `Info`'s own trigger.
 - At warning or urgent, one suggestion line names the largest Session bucket, for example: "Shell is the largest share of the session; compaction would summarise it."
-- While the session is running, a muted note says "Values as of the last completed step".
+- **Status slot:** the right end of the title line holds at most one muted status, in priority order: `refresh failed <HH:MM>`, `updating…`, `● live` (the session is running; values are as of the last completed step), or nothing. Status never adds or removes a line, so refreshes cause no layout shift.
 
 ### Stacked bar
 
@@ -225,7 +225,8 @@ Setup & rules                                                    45.0k
 - **Read API and change notification:** the store exposes `footerView(id, localModel)` (returns `{ trigger, limit }` when fresh, else `undefined`), `dialogView(id)` (returns `{ state: 'loading' | 'ready' | 'failed' | 'unsupported', usage?, info?, updating, lastUpdated?, refreshFailed }`) and `subscribe(listener)` (called after every state change; returns an unsubscribe function). `index.tsx` bridges it to Solid with one signal that `subscribe` increments; the footer label and the dialog read the store inside JSX or memos that also read that signal, so they update without a remount.
 - **Footer reactivity:** the footer label (local tokens from the message list, and `footerView`) must be computed inside a reactive scope (JSX function children or a memo), not in the body of `render`, which runs once and untracked. The install check confirms that the footer updates after a step without remounting.
 - A dialog keeps its UI state across updates: chart mode, expanded rows and the cursor are keyed by bucket ID. If the selected row disappears, the cursor moves to the nearest remaining row. Scroll position stays the same.
-- While an update request runs after the first load, the header shows a muted "updating…". If an update fails or returns an unrecognised shape, the dialog keeps the last good data and adds a muted note: "Last updated <local time>; refresh failed". The next event tries again, and so does `r`.
+- While an update request has been running for more than 400 ms after the first load, the status slot shows `updating…`; faster refreshes show nothing. If an update fails or returns an unrecognised shape, the dialog keeps the last good data and the status slot shows `refresh failed <HH:MM>`. The next event tries again, and so does `r`.
+- Refreshes update the existing rows in place (Solid `<Index>`), and a refresh whose payload equals the stored one keeps the existing data objects, so unchanged parts do not re-render.
 - **Dispose:** unsubscribe all events, clear every debounce timer and queued follow-up, and mark the store disposed. After dispose, `watchFooter`/`watchDialog` return a no-op `release` and create nothing, completions do nothing, and `subscribe` listeners are not called. If our dialog is still open (a flag set at `show` and cleared in `onClose`), dispose calls `dialog.clear()`.
 
 ### Export
@@ -256,7 +257,7 @@ Setup & rules                                                    45.0k
 | `window.model` missing                                                   | Local model label, else "Current model".                                                                                                                         |
 | Unknown bucket ID                                                        | Row in Session with its raw ID, muted colour.                                                                                                                    |
 | Empty `theme.categorical`                                                | All buckets muted.                                                                                                                                               |
-| Live update fails                                                        | Keep the last good data and add the "refresh failed" note.                                                                                                       |
+| Live update fails                                                        | Keep the last good data; status slot shows `refresh failed <HH:MM>`.                                                                                             |
 | Footer fetch fails or returns an unrecognised shape                      | No fresh trigger; the footer uses the local estimate. No toast.                                                                                                  |
 | Export: `contextRaw` fails                                               | Write the file with `usage` only and `rawError: <message>`. The toast says the raw part is missing.                                                              |
 | Export: write fails twice (including existing files)                     | Error toast.                                                                                                                                                     |

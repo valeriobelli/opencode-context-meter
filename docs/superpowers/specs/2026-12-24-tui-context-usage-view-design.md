@@ -12,8 +12,10 @@ Bring the native OpenCode Desktop context window view (header with usage and cac
 - Remove the plugin's Desktop part (`src/gui`, `src/plugin.toml`). This is a breaking change.
 - Contributor detail: expandable rows on one page. No tabs.
 - Pressure and advice: pressure in the header, threshold as the marker on the bar, and a one-line suggestion only at warning or urgent pressure.
-- Raw export: write a JSON file to the temporary directory and show its path in a toast.
+- Raw export: write a JSON file to the temporary directory and show its path in a toast. Also offer clipboard copy.
 - Approach **A**: render OpenCode's own `experimental.session.contextUsage` data instead of estimating it.
+- The dialog refreshes live while open.
+- The footer uses the server's exact `compactionTrigger` when it is known.
 
 ## Data source
 
@@ -35,8 +37,9 @@ The API is marked experimental and can change in any OpenCode release. The plugi
 | `src/core/usage.ts` (new)            | `parseUsage(value: unknown): Usage \| null`. Validates the response and returns plugin-owned types. Does not import `@opencode/client`. Keeps unknown bucket IDs.                                                                                             | nothing    |
 | `src/core/layout.ts` (new)           | Pure functions from `Usage` to display data: header, stacked-bar segments and threshold column, grouped rows with contributors, unattributed row, chart columns for each mode, pressure and suggestion. Holds the bucket table (label, group, palette index). | `usage.ts` |
 | `src/core/export.ts` (new)           | Builds the export document from `usage` and `raw`. Strips any `text` field.                                                                                                                                                                                   | `usage.ts` |
-| `src/core/advice.ts`, footer helpers | Kept only for the footer's local pressure label.                                                                                                                                                                                                              | —          |
-| `src/tui/index.tsx`                  | Plugin setup, footer slot (unchanged behaviour), `/context` command.                                                                                                                                                                                          | core       |
+| `src/core/advice.ts`, footer helpers | Footer pressure label. Uses the server trigger when known; otherwise the local estimate.                                                                                                                                                                      | —          |
+| `src/tui/usage-store.ts` (new)       | Per-session cache of the latest `Usage` and trigger. Subscribes to step and compaction events, fetches on demand and coalesces requests (see Live updates).                                                                                                   | core       |
+| `src/tui/index.tsx`                  | Plugin setup, footer slot, `/context` command.                                                                                                                                                                                                                | core       |
 | `src/tui/dialog.tsx` (new)           | The dialog component: rendering, keys, loading and error states, export.                                                                                                                                                                                      | core       |
 
 Core modules keep importing no packages. The TUI imports only from core.
@@ -86,7 +89,7 @@ Setup & rules                                                      45k
 ▸ Skills            ━━━────────────────────            24k    12%
   Unattributed      ━──────────────────────            10k     5%
 
-↑/↓ select · Enter expand · ←/→ chart · e export · Esc close
+↑/↓ select · Enter expand · ←/→ chart · e export · c copy · Esc close
 ```
 
 ### Header
@@ -128,32 +131,50 @@ Setup & rules                                                      45k
 
 - ↑/↓ move the row cursor. The scrollbox keeps the cursor visible. PgUp/PgDn scroll.
 - Enter or Space expands or collapses the selected row. Rows without items do not expand.
-- ←/→ change the chart mode. `e` exports. `r` retries after a load error. Esc closes.
-- The dialog opens at once with "Loading…" and fills in when the request returns. It does not refresh while open.
+- ←/→ change the chart mode. `e` exports to a file. `c` copies the export to the clipboard. `r` retries after a load error. Esc closes.
+- The dialog opens at once with "Loading…" and fills in when the request returns. After that it updates live (see Live updates).
+
+### Live updates
+
+- `src/tui/usage-store.ts` subscribes with `context.data.on` to `session.step.ended` and `session.compaction.ended`. Both events carry `data.sessionID`.
+- After an event for a session that has an open dialog or a footer on screen, the store waits 500 ms for more events (trailing debounce), then fetches `contextUsage` for that session. At most one request per session is in flight. An event that arrives during a request causes exactly one more fetch after it completes.
+- Requests use `topItems: 20` while a dialog for the session is open, and `topItems: 0` otherwise (footer only).
+- When a session's dialog opens, the store fetches straight away (no debounce).
+- A dialog keeps its UI state across updates: chart mode, expanded rows and the cursor are keyed by bucket ID, so they stay put when values or row order change. If the selected row disappears, the cursor moves to the nearest remaining row. Scroll position stays the same.
+- While an update request is in flight after the first load, the header shows a muted "updating…". If an update fails or returns an unrecognised shape, the dialog keeps the last good data and adds a muted note: "Last updated <time>; refresh failed". The next event tries again, and so does `r`.
+- All subscriptions are removed when the plugin is disposed. A dialog's interest in a session ends when it closes.
 
 ### Export
 
 - Requests `contextRaw({ sessionID, includePrompt: false })`.
-- Writes `<os.tmpdir()>/opencode-context-<sessionID>-<ISO timestamp>.json` containing `{ exportedAt, usage, raw }`, after removing every `text` field.
-- Shows a toast with the path.
+- Builds `{ exportedAt, usage, raw }` and removes every `text` field.
+- `e` writes it to `<os.tmpdir()>/opencode-context-<sessionID>-<ISO timestamp>.json` and shows a toast with the path.
+- `c` copies the same JSON (pretty-printed) with `context.renderer.copyToClipboardOSC52(text)`. OSC 52 depends on the terminal: some terminals ignore it and some cap the payload size, and a `true` return does not prove the text arrived. So the toast says "Copied to clipboard (if your terminal supports OSC 52). Use e to save a file". If the call returns `false`, an error toast suggests `e` instead.
 
 ## Error handling
 
-| Situation                   | Behaviour                                                                                                               |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| No session open             | Alert "Open a session first, then run /context."                                                                        |
-| Request fails               | The dialog shows "Couldn't load context usage." `r` retries.                                                            |
-| `parseUsage` returns `null` | The dialog shows "Context usage isn't available from this OpenCode version (the experimental API changed)." No numbers. |
-| No steps yet                | Header shows `-- / limit`. Chart shows "No steps yet". Setup rows render if present.                                    |
-| `limit` missing or 0        | Header shows tokens only, no stacked bar, percentages relative to `measured`.                                           |
-| `compactionTrigger` missing | No marker. Pressure `unknown`.                                                                                          |
-| Unknown bucket ID           | Row in Session with its raw ID, neutral colour.                                                                         |
-| Export: `contextRaw` fails  | Write the file with `usage` only and `rawError: <message>`. The toast says the raw part is missing.                     |
-| Export: write fails         | Error toast. Nothing else.                                                                                              |
+| Situation                                           | Behaviour                                                                                                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| No session open                                     | Alert "Open a session first, then run /context."                                                                        |
+| Request fails                                       | The dialog shows "Couldn't load context usage." `r` retries.                                                            |
+| `parseUsage` returns `null`                         | The dialog shows "Context usage isn't available from this OpenCode version (the experimental API changed)." No numbers. |
+| No steps yet                                        | Header shows `-- / limit`. Chart shows "No steps yet". Setup rows render if present.                                    |
+| `limit` missing or 0                                | Header shows tokens only, no stacked bar, percentages relative to `measured`.                                           |
+| `compactionTrigger` missing                         | No marker. Pressure `unknown`.                                                                                          |
+| Unknown bucket ID                                   | Row in Session with its raw ID, neutral colour.                                                                         |
+| Export: `contextRaw` fails                          | Write the file with `usage` only and `rawError: <message>`. The toast says the raw part is missing.                     |
+| Export: write fails                                 | Error toast. Nothing else.                                                                                              |
+| Copy: OSC 52 returns `false`                        | Error toast suggesting `e`.                                                                                             |
+| Live update fails                                   | Keep the last good data and add the "refresh failed" note (see Live updates).                                           |
+| Footer fetch fails or returns an unrecognised shape | Footer keeps the local estimate. No toast.                                                                              |
 
 ## Footer
 
-Unchanged. It keeps its cheap local calculation (latest assistant step tokens and `advice.ts` threshold rules), because calling the endpoint on every render costs too much. Known limitation: near the limit, the footer's approximate threshold can differ slightly from the server's exact `compactionTrigger` shown in the dialog.
+- Tokens still come from the latest assistant step in the TUI's local message data, so the footer updates as soon as the step lands, without waiting for a request.
+- Threshold: if the usage store holds a `compactionTrigger` for the session that is no older than its latest compaction, the footer uses it. Otherwise it uses the local `advice.ts` estimate as today. This removes the footer/dialog mismatch whenever the server value is known.
+- The same 80% and 95% bands apply in both cases. The label text stays the same; only the threshold source changes.
+- The footer never makes a request from inside `render`. Rendering marks the session as on screen in the store, and the store fetches it once (`topItems: 0`) if it has no entry yet. After that, fetches only follow events (see Live updates).
+- A completed compaction makes the cached trigger stale until the next fetch. During that gap the footer shows `ctx --`, as it does today right after compaction.
 
 ## Privacy
 
@@ -166,7 +187,9 @@ Existing `node --test` setup (`test/*.check.ts`).
 - `usage.check.ts`: accepts a recorded 2.6.7 response fixture (recorded once from a live session, labels anonymised). Returns `null` for missing or mistyped required fields. Keeps unknown bucket IDs.
 - `layout.check.ts`: grouping and order, unattributed computation and clamping, percentages adding up to 100, stacked-bar widths adding up exactly, threshold column, merging steps when they don't fit, negative deltas, all three chart modes and their peak labels, cache hit with a zero denominator, "N% in", "+K more" line, hidden zero rows, pressure bands.
 - `export.check.ts`: document shape. No `text` field anywhere, including nested ones. The `rawError` path.
-- Keep the footer tests (`advice`, `footerLabel`). Delete tests for removed modules.
+- `usage-store.check.ts` (the store takes the fetch function, event subscription and clock as parameters, so it can be tested without OpenCode): debounce collapses bursts into one fetch; at most one request in flight with exactly one follow-up; events for sessions nobody is watching do nothing; `topItems` is 20 while a dialog is open and 0 otherwise; a failed update keeps the previous value and marks the error; disposal unsubscribes.
+- Footer: threshold comes from the server trigger when one is cached and not stale, else from `advice.ts`. Keep the existing `advice` and `footerLabel` tests. Delete tests for removed modules.
+- Dialog state: a pure helper re-maps the cursor and expanded set after an update (`layout.check.ts`).
 - Manual check: open `/context` in the TUI and the native Desktop view on the same idle session. Compare totals, row values and cache hit. Report any mismatch instead of adjusting numbers to fit.
 
 ## Release
@@ -178,7 +201,4 @@ Existing `node --test` setup (`test/*.check.ts`).
 
 ## Out of scope
 
-- Treemap.
-- Live refresh while the dialog is open.
-- Footer reading the server's `compactionTrigger`.
-- Clipboard copy of the export.
+- Treemap (the "Context used" block grid in Desktop, where each category is a rectangle sized by its share). The Session and Setup rows show the same information as a list.

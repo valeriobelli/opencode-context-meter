@@ -1,6 +1,6 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
-import { createSignal } from 'solid-js'
+import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice'
 import {
   footerLabel,
@@ -9,6 +9,8 @@ import {
   resolveUsage,
   type ModelRefLike,
 } from '../core/footer'
+import { triggerFields, type ModelRef } from '../core/usage'
+import { createUsageStore } from './usage-store'
 
 type TuiContext = ReturnType<typeof usePlugin>
 
@@ -36,21 +38,14 @@ function usageFor(context: TuiContext, sessionID: string | undefined) {
   )
 }
 
-function renderFooterStatus(
-  context: TuiContext,
-  sessionID: string | undefined,
-  config: CompactionConfig | undefined,
-) {
-  try {
-    const activeID = sessionID ?? currentSessionID(context)
-    const state = footerState(usageFor(context, activeID), config)
-    const feedback = pressureFeedback[state.pressure.status]
-    const color = feedback ? context.theme.text.feedback[feedback].base : context.theme.text.muted
-
-    return <text fg={color}>{footerLabel(state, state.pressure)}</text>
-  } catch {
-    return <text fg={context.theme.text.muted}>ctx --</text>
+function toModelRef(model: ModelRefLike | undefined): ModelRef | undefined {
+  if (!model) {
+    return undefined
   }
+
+  const id = model.modelID ?? model.id
+
+  return id === undefined ? undefined : { id, providerID: model.providerID }
 }
 
 function locationFor(
@@ -69,12 +64,10 @@ export default Plugin.define({
     const pending = new Set<string>()
     let generation = 0
 
-    const configFor = (sessionID: string | undefined) => {
-      const current = locationFor(context, sessionID, location)
+    const loadConfig = (current: typeof location) => {
       const key = current.directory
-      const cached = configs()
 
-      if (!(key in cached) && !pending.has(key)) {
+      if (!(key in configs()) && !pending.has(key)) {
         pending.add(key)
         const started = generation
 
@@ -83,33 +76,94 @@ export default Plugin.define({
           .then(effectiveCompactionConfig)
           .catch(() => undefined)
           .then((config) => {
-            pending.delete(key)
-
             if (generation === started) {
+              pending.delete(key)
               setConfigs((previous) => ({ ...previous, [key]: config }))
             }
           })
       }
-
-      return cached[key]
     }
 
-    const stopConfig = context.data.on('config.updated', () => {
-      generation += 1
-      pending.clear()
-      setConfigs({})
+    const store = createUsageStore({
+      fetch: (sessionID, topItems) =>
+        context.client.experimental.session.contextUsage({ sessionID, topItems }),
+      subscribe(listener) {
+        const sessionEvents = [
+          'session.step.ended',
+          'session.compaction.ended',
+          'session.revert.committed',
+          'session.model.selected',
+        ] as const
+        const stops = sessionEvents.map((name) =>
+          context.data.on(name, (event) =>
+            listener({ type: event.type, sessionID: event.data.sessionID }),
+          ),
+        )
+
+        stops.push(
+          context.data.on('config.updated', (event) => {
+            batch(() => {
+              generation += 1
+              pending.clear()
+              setConfigs({})
+              listener({ type: event.type })
+            })
+          }),
+        )
+
+        return () => stops.forEach((stop) => stop())
+      },
+      scheduler: {
+        set: (callback, ms) => setTimeout(callback, ms),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+      triggerFields,
+      parse: () => null,
     })
+    const [version, setVersion] = createSignal(0)
+    const stopStore = store.subscribe(() => setVersion((previous) => previous + 1))
 
     void context.data.location.model.sync(location).catch(() => {})
 
     const stopSlot = context.ui.slot({
       append: 'prompt.footer.status',
-      render: (input) =>
-        renderFooterStatus(
-          context,
-          input.sessionID,
-          configFor(input.sessionID ?? currentSessionID(context)),
-        ),
+      render: (input) => {
+        const id = createMemo(() => input.sessionID ?? currentSessionID(context))
+        const configLocation = createMemo(() => locationFor(context, id(), location))
+
+        createEffect(
+          on(id, (sessionID) => {
+            if (sessionID) {
+              onCleanup(store.watchFooter(sessionID))
+            }
+          }),
+        )
+        createEffect(() => loadConfig(configLocation()))
+
+        const status = createMemo(() => {
+          version()
+
+          try {
+            const sessionID = id()
+            const local = usageFor(context, sessionID)
+            const config = configs()[configLocation().directory]
+            const server = sessionID
+              ? store.footerView(sessionID, toModelRef(local.assistantModel))
+              : undefined
+            const state = footerState(local, config, server)
+            const feedback = pressureFeedback[state.pressure.status]
+            const color = feedback
+              ? context.theme.text.feedback[feedback].base
+              : context.theme.text.muted
+
+            return { label: footerLabel(state, state.pressure), color }
+          } catch {
+            return { label: 'ctx --', color: context.theme.text.muted }
+          }
+        })
+
+        return <text fg={status().color}>{status().label}</text>
+      },
     })
 
     context.keymap.layer(() => ({
@@ -132,7 +186,8 @@ export default Plugin.define({
 
     return () => {
       generation += 1
-      stopConfig()
+      stopStore()
+      store.dispose()
       stopSlot()
     }
   },

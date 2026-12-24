@@ -199,7 +199,7 @@ const bar = (percent: number) => {
   return `${'▰'.repeat(filled)}${'▱'.repeat(8 - filled)}`
 }
 
-const formatTokens = (tokens: number) => {
+export const formatTokens = (tokens: number) => {
   if (tokens >= 1_000_000) {
     return `${(tokens / 1_000_000).toFixed(1)}M`
   }

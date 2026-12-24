@@ -3,7 +3,7 @@ import {
   type CompactionConfig,
   type CompactionPressure,
   type ModelLimits,
-} from './advice'
+} from './advice.ts'
 
 interface PressureInput {
   readonly tokens: number | undefined

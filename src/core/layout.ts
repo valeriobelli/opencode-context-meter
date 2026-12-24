@@ -1,8 +1,8 @@
-import type { CompactionConfig, CompactionPressure } from './advice'
-import { distribute } from './distribute'
-import { formatTokens } from './footer'
-import { resolvePressure } from './pressure'
-import type { ServerUsage } from './usage'
+import type { CompactionConfig, CompactionPressure } from './advice.ts'
+import { distribute } from './distribute.ts'
+import { formatTokens } from './footer.ts'
+import { resolvePressure } from './pressure.ts'
+import type { ServerUsage } from './usage.ts'
 
 type ColorRole = { kind: 'bucket'; index: number } | { kind: 'muted' } | { kind: 'faint' }
 export type ChartMode = 'added' | 'total' | 'cache'

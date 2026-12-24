@@ -8,8 +8,8 @@ import {
   paletteIndex,
   remapCursor,
   type ChartMode,
-} from '../src/core/layout'
-import { parseUsage, type ServerUsage } from '../src/core/usage'
+} from '../src/core/layout.ts'
+import { parseUsage, type ServerUsage } from '../src/core/usage.ts'
 import fixture from './fixtures/context-usage-2.6.7.json' with { type: 'json' }
 
 type Bucket = ServerUsage['buckets'][number]

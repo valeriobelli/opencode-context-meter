@@ -3,5 +3,5 @@
   // OpenCode resolves a locally checked-out plugin directory through package.json
   // exports or root tui entrypoints. Declaring tui.ts as an entry keeps dead-code
   // analysis honest alongside package.json exports.
-  "entry": ["tui.ts", "test/resolve.ts"],
+  "entry": ["tui.ts"],
 }

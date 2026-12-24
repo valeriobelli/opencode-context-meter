@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { triggerFields } from '../src/core/usage'
-import { createUsageStore, type StoreEvent, type StoreDeps } from '../src/tui/usage-store'
+import { triggerFields } from '../src/core/usage.ts'
+import { createUsageStore, type StoreEvent, type StoreDeps } from '../src/tui/usage-store.ts'
 
 const model = { id: 'claude-x', providerID: 'anthropic' }
 const otherModel = { id: 'claude-y', providerID: 'anthropic' }

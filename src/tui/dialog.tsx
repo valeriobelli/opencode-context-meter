@@ -2,9 +2,9 @@
 import type { Context } from '@opencode/plugin/tui/context'
 import { useTerminalDimensions, type ScrollBoxProps } from '@opentui/solid'
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, Show } from 'solid-js'
-import type { CompactionConfig } from '../core/advice'
-import { canCopy, exportDocument } from '../core/export'
-import { formatTokens, pressureFeedback } from '../core/footer'
+import type { CompactionConfig } from '../core/advice.ts'
+import { canCopy, exportDocument } from '../core/export.ts'
+import { formatTokens, pressureFeedback } from '../core/footer.ts'
 import {
   buildBar,
   buildChart,
@@ -13,10 +13,10 @@ import {
   paletteIndex,
   remapCursor,
   type ChartMode,
-} from '../core/layout'
-import type { ServerUsage } from '../core/usage'
-import { saveExportFile } from './export-file'
-import type { UsageStore } from './usage-store'
+} from '../core/layout.ts'
+import type { ServerUsage } from '../core/usage.ts'
+import { saveExportFile } from './export-file.ts'
+import type { UsageStore } from './usage-store.ts'
 
 export const DIALOG_TITLE = 'Context usage'
 

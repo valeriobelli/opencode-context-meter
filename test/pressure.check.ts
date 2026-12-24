@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compactionPressure } from '../src/core/advice'
-import { resolvePressure } from '../src/core/pressure'
+import { compactionPressure } from '../src/core/advice.ts'
+import { resolvePressure } from '../src/core/pressure.ts'
 
 const serverPressure = { tokens: 85_000, trigger: 100_000, limits: undefined }
 

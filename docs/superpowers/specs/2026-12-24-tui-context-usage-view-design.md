@@ -29,7 +29,7 @@ These are the endpoints native Desktop uses. The response shape is the same in 2
 
 The server accepts `topItems` from 1 to 50. The plugin never sets `includeText` or `includePrompt`, so neither response contains prompt text.
 
-**Minimum OpenCode version:** this release requires OpenCode 2.6 or later. The last published version (0.3.0) declared `@opencode/plugin ^2.0.29`; the 2.6 floor was introduced on this branch and has never been released, so the changeset must announce it (see Release).
+**Minimum OpenCode version:** OpenCode 2.6.4 or later, unchanged from 0.4.0 (released after this spec was first written), which already required it.
 
 Relevant fields of `Info`: `throughSeq`, `window { measured, limit, compactionTrigger?, reserve?, model? }` (`model` is `{ id, providerID }`), `cache { last, session }` (each `{ input, cacheRead, cacheWrite }`), `buckets[] { id, tokens, count, items[] { id, label, tokens, inTok?, outTok? }, inTok?, outTok? }`, `steps[] { seq, prompt, cacheRead, delta, primary?, label }`.
 
@@ -305,7 +305,8 @@ Existing `node --test` setup (`test/*.check.ts`).
 ## Release
 
 - Changeset with a **major** bump to 1.0.0. Breaking changes:
-  - requires OpenCode 2.6 or later (the last release declared `@opencode/plugin ^2.0.29`)
+  - still requires OpenCode 2.6.4 or later, as 0.4.0 did
+  - the plugin is TUI-only: move its entry from `opencode.json(c)` to `cli.json`
   - the Desktop part is removed
   - the server part and the `"."`, `./rpc` and `./gui-experimental` exports are removed
   - `/context` now reads OpenCode's experimental context-usage API

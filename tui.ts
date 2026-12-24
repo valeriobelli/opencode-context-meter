@@ -1,1 +1,1 @@
-export { default } from './src/tui/index'
+export { default } from './src/tui/index.tsx'

@@ -11,7 +11,7 @@ In the dialog, use `↑` and `↓` to select a row, `Enter` or `Space` to expand
 
 ## Requirements
 
-OpenCode 2.6 or later, with the TUI.
+OpenCode 2.6.4 or later, with the TUI.
 
 ## Install
 
@@ -52,7 +52,7 @@ pnpm install --frozen-lockfile
 pnpm run check
 ```
 
-There is no build step. To try a local checkout, add its absolute path to `plugins` in `cli.json` and run `/reload` after edits. `src/core` contains parsing, layout, and export formatting. `src/tui` contains the OpenCode integration, dialog, and file writes. Use `pnpm changeset` to document user-facing changes.
+There is no build step. To try a local checkout, add its absolute path to `plugins` in `cli.json` and run `/reload` after edits. `src/core` contains parsing, layout, and export formatting. `src/tui` contains the OpenCode integration, dialog, and file writes. Relative imports name the `.ts` or `.tsx` file, so Node and Bun resolve them the same way. Use `pnpm changeset` to document user-facing changes.
 
 ## License
 

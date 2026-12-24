@@ -6,7 +6,7 @@ import {
   footerState,
   promptTokensFromUsage,
   resolveUsage,
-} from '../src/core/footer'
+} from '../src/core/footer.ts'
 
 const models = [
   { providerID: 'anthropic', id: 'claude-x', modelID: 'claude-x', limit: { context: 200_000 } },

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { ModelRef, TriggerFields } from '../core/usage'
+import type { ModelRef, TriggerFields } from '../core/usage.ts'
 
 export type StoreEvent =
   | { type: 'session.step.ended'; sessionID: string }

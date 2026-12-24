@@ -1,17 +1,17 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
 import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
-import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice'
+import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice.ts'
 import {
   footerLabel,
   footerState,
   pressureFeedback,
   resolveUsage,
   type ModelRefLike,
-} from '../core/footer'
-import { parseUsage, triggerFields, type ModelRef } from '../core/usage'
-import { DIALOG_TITLE, showUsageDialog } from './dialog'
-import { createUsageStore } from './usage-store'
+} from '../core/footer.ts'
+import { parseUsage, triggerFields, type ModelRef } from '../core/usage.ts'
+import { DIALOG_TITLE, showUsageDialog } from './dialog.tsx'
+import { createUsageStore } from './usage-store.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
 

@@ -1,5 +1,5 @@
-import type { CompactionConfig, CompactionPressure, PressureStatus } from './advice'
-import { resolvePressure } from './pressure'
+import type { CompactionConfig, CompactionPressure, PressureStatus } from './advice.ts'
+import { resolvePressure } from './pressure.ts'
 
 interface PromptTokens {
   readonly input?: number

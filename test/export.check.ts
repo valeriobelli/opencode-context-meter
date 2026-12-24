@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { canCopy, exportDocument, exportFileName, stripText } from '../src/core/export'
+import { canCopy, exportDocument, exportFileName, stripText } from '../src/core/export.ts'
 import fixture from './fixtures/context-usage-2.6.7.json' with { type: 'json' }
 
 const now = new Date('2026-12-24T01:02:03.004Z')

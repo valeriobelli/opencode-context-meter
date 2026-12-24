@@ -6,7 +6,7 @@ import {
   type ModelRef,
   type ServerUsage,
   type TriggerFields,
-} from '../src/core/usage'
+} from '../src/core/usage.ts'
 import fixture from './fixtures/context-usage-2.6.7.json' with { type: 'json' }
 
 const model: ModelRef = { id: 'claude-x', providerID: 'anthropic' }

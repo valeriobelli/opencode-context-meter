@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { distribute } from '../src/core/distribute'
+import { distribute } from '../src/core/distribute.ts'
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 

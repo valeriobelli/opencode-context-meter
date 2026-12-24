@@ -437,6 +437,32 @@ await test('keeps the last good dialog data and timestamp through refresh failur
   assert.equal(store.dialogView('A')?.refreshFailed, false)
 })
 
+await test('a retry or another dialog watch returns a first-load failure to loading', async () => {
+  const { store, reject, resolve } = harness()
+
+  store.watchDialog('A')
+  await reject(0)
+  store.retry('A')
+
+  assert.deepEqual(store.dialogView('A'), {
+    state: 'loading',
+    updating: false,
+    refreshFailed: false,
+  })
+
+  await reject(1)
+  store.watchDialog('A')
+
+  assert.deepEqual(store.dialogView('A'), {
+    state: 'loading',
+    updating: false,
+    refreshFailed: false,
+  })
+
+  await resolve(2)
+  assert.equal(store.dialogView('A')?.state, 'ready')
+})
+
 await test('notifies subscribers when interest, results, freshness or refresh state change', async () => {
   const { store, emit, tick, resolve } = harness()
   const changes: string[] = []

@@ -29,7 +29,7 @@ interface DialogView<Usage> {
   readonly refreshFailed: boolean
 }
 
-interface UsageStore<Usage> {
+export interface UsageStore<Usage> {
   watchFooter(sessionID: string): () => void
   watchDialog(sessionID: string): () => void
   footerView(
@@ -158,7 +158,9 @@ export function createUsageStore<Usage>(deps: StoreDeps<Usage>): UsageStore<Usag
 
     entry.inFlight = true
 
-    if (entry.dialog && entry.dialog.state !== 'loading') {
+    if (entry.dialog?.state === 'failed') {
+      entry.dialog = { state: 'loading', updating: false, refreshFailed: false }
+    } else if (entry.dialog && entry.dialog.state !== 'loading') {
       entry.dialog = { ...entry.dialog, updating: true }
     }
 

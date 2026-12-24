@@ -9,7 +9,8 @@ import {
   resolveUsage,
   type ModelRefLike,
 } from '../core/footer'
-import { triggerFields, type ModelRef } from '../core/usage'
+import { parseUsage, triggerFields, type ModelRef } from '../core/usage'
+import { DIALOG_TITLE, showUsageDialog } from './dialog'
 import { createUsageStore } from './usage-store'
 
 type TuiContext = ReturnType<typeof usePlugin>
@@ -118,7 +119,7 @@ export default Plugin.define({
         clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       },
       triggerFields,
-      parse: () => null,
+      parse: parseUsage,
     })
     const [version, setVersion] = createSignal(0)
     const stopStore = store.subscribe(() => setVersion((previous) => previous + 1))
@@ -166,6 +167,34 @@ export default Plugin.define({
       },
     })
 
+    let closeUsageDialog: (() => void) | undefined
+
+    function openUsageDialog() {
+      const sessionID = currentSessionID(context)
+
+      if (!sessionID) {
+        return context.ui.dialog.alert({
+          title: DIALOG_TITLE,
+          message: 'Open a session first, then run /context.',
+        })
+      }
+
+      closeUsageDialog = showUsageDialog({
+        context,
+        store,
+        sessionID,
+        version,
+        modelLabel: () => usageFor(context, sessionID).modelLabel,
+        loadConfig() {
+          const current = locationFor(context, sessionID, location)
+
+          loadConfig(current)
+
+          return configs()[current.directory]
+        },
+      })
+    }
+
     context.keymap.layer(() => ({
       mode: 'global',
       commands: [
@@ -175,11 +204,7 @@ export default Plugin.define({
           group: 'Context',
           palette: true,
           slash: { name: 'context' },
-          run: () =>
-            context.ui.dialog.alert({
-              title: 'Context usage',
-              message: 'The context view is being rebuilt in this version.',
-            }),
+          run: openUsageDialog,
         },
       ],
     }))
@@ -188,6 +213,7 @@ export default Plugin.define({
       generation += 1
       stopStore()
       store.dispose()
+      closeUsageDialog?.()
       stopSlot()
     }
   },

@@ -437,6 +437,35 @@ await test('keeps the last good dialog data and timestamp through refresh failur
   assert.equal(store.dialogView('A')?.refreshFailed, false)
 })
 
+await test('an equal refresh keeps the current data and updates the refresh metadata', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 0 })
+  const { store, parsed, resolve, reject } = harness()
+
+  store.watchDialog('A')
+  await resolve(0)
+  const ready = store.dialogView('A')!
+
+  store.retry('A')
+  await reject(1)
+  assert.equal(store.dialogView('A')?.refreshFailed, true)
+
+  const next = structuredClone(info)
+
+  t.mock.timers.setTime(1000)
+  store.retry('A')
+  assert.equal(store.dialogView('A')?.updating, true)
+  await resolve(2, next)
+
+  const refreshed = store.dialogView('A')!
+
+  assert.equal(refreshed.info, ready.info)
+  assert.equal(refreshed.usage, ready.usage)
+  assert.deepEqual(parsed, [info])
+  assert.equal(refreshed.lastUpdated?.getTime(), 1000)
+  assert.equal(refreshed.updating, false)
+  assert.equal(refreshed.refreshFailed, false)
+})
+
 await test('a retry or another dialog watch returns a first-load failure to loading', async () => {
   const { store, reject, resolve } = harness()
 

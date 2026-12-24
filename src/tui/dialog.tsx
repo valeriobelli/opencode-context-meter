@@ -1,7 +1,7 @@
 // @jsxImportSource @opentui/solid
 import type { Context } from '@opencode/plugin/tui/context'
 import { useTerminalDimensions, type ScrollBoxProps } from '@opentui/solid'
-import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, Show } from 'solid-js'
 import type { CompactionConfig } from '../core/advice'
 import { canCopy, exportDocument } from '../core/export'
 import { formatTokens, pressureFeedback } from '../core/footer'
@@ -37,6 +37,8 @@ interface DialogProps {
 const modes: readonly ChartMode[] = ['added', 'total', 'cache']
 const modeLabels = { added: 'Added', total: 'Total', cache: 'Cache' }
 const blocks = ' ▁▂▃▄▅▆▇'
+const statusWidth = 'refresh failed 00:00'.length
+const inputShareWidth = '100% in'.length
 const rowID = (key: string) => `context-meter-row:${key}`
 
 function colorFor(theme: Theme, color: Row['color']) {
@@ -49,23 +51,27 @@ function colorFor(theme: Theme, color: Row['color']) {
   return index === undefined ? theme.text.muted : theme.categorical[index]![500]
 }
 
-function refreshNote(view: NonNullable<View>): string | undefined {
-  if (view.updating) {
+function refreshStatus(failedAt: Date | undefined, slow: boolean, running: boolean): string {
+  if (failedAt) {
+    const time = failedAt.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+    return `refresh failed ${time}`
+  }
+
+  if (slow) {
     return 'updating…'
   }
 
-  if (view.refreshFailed && view.lastUpdated) {
-    return `Last updated ${view.lastUpdated.toLocaleTimeString()}; refresh failed`
-  }
-
-  return undefined
+  return running ? '● live' : ''
 }
 
 function UsageHeader(props: {
   theme: Theme
   header: ReturnType<typeof buildHeader>
-  running: boolean
-  view: NonNullable<View>
+  status: string
 }) {
   const { theme } = props
 
@@ -77,9 +83,14 @@ function UsageHeader(props: {
 
   return (
     <box>
-      <text fg={theme.text.base}>
-        <b>Context · {props.header.model}</b>
-      </text>
+      <box flexDirection="row" height={1} gap={1}>
+        <text fg={theme.text.base} flexGrow={1} flexShrink={1} wrapMode="none" truncate>
+          <b>Context · {props.header.model}</b>
+        </text>
+        <text fg={theme.text.muted} width={statusWidth} flexShrink={0} wrapMode="none">
+          {props.status.padStart(statusWidth)}
+        </text>
+      </box>
       <box flexDirection="row" flexWrap="wrap">
         <text fg={theme.text.base}>
           {props.header.usage} · {props.header.cacheHit} ·{' '}
@@ -88,12 +99,6 @@ function UsageHeader(props: {
       </box>
       <Show when={props.header.suggestion}>
         <text fg={pressureColor()}>{props.header.suggestion}</text>
-      </Show>
-      <Show when={props.running}>
-        <text fg={theme.text.muted}>Values as of the last completed step</text>
-      </Show>
-      <Show when={refreshNote(props.view)}>
-        <text fg={theme.text.muted}>{refreshNote(props.view)}</text>
       </Show>
     </box>
   )
@@ -108,13 +113,19 @@ interface PaintRun {
 function PaintLine(props: { runs: PaintRun[] }) {
   return (
     <box flexDirection="row">
-      <For each={props.runs}>
+      <Index each={props.runs}>
         {(run) => (
-          <text fg={run.fg} bg={run.bg} width={run.text.length} flexShrink={0} wrapMode="none">
-            {run.text}
+          <text
+            fg={run().fg}
+            bg={run().bg}
+            width={run().text.length}
+            flexShrink={0}
+            wrapMode="none"
+          >
+            {run().text}
           </text>
         )}
-      </For>
+      </Index>
     </box>
   )
 }
@@ -242,9 +253,9 @@ function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode
         </box>
       </box>
       <Show when={!props.chart.empty} fallback={<text fg={theme.text.muted}>No steps yet</text>}>
-        <For each={[2, 1, 0]}>
-          {(row) => <PaintLine runs={chartRuns(theme, props.chart, row)} />}
-        </For>
+        <Index each={[2, 1, 0]}>
+          {(row) => <PaintLine runs={chartRuns(theme, props.chart, row())} />}
+        </Index>
         <text fg={theme.text.muted} width={drawnWidth()} wrapMode="none" truncate>
           {chartCaption(props.chart, drawnWidth())}
         </text>
@@ -276,18 +287,18 @@ function MiniBar(props: {
 function Contributors(props: { theme: Theme; row: Row }) {
   return (
     <box paddingLeft={4}>
-      <For each={props.row.items}>
+      <Index each={props.row.items}>
         {(item) => (
           <box flexDirection="row" gap={1} justifyContent="space-between">
             <text fg={props.theme.text.muted} wrapMode="word" flexShrink={1}>
-              {item.label}
+              {item().label}
             </text>
             <text fg={props.theme.text.muted} flexShrink={0}>
-              {formatTokens(item.tokens)}
+              {formatTokens(item().tokens)}
             </text>
           </box>
         )}
-      </For>
+      </Index>
       <Show when={props.row.more}>
         {(more) => (
           <text fg={props.theme.text.muted}>
@@ -306,14 +317,34 @@ function BucketRow(props: {
   selected: boolean
   expanded: boolean
   width: number
+  tokenWidth: number
 }) {
-  const { theme, row } = props
-  const fg = colorFor(theme, row.color)
-  const arrow = () => (row.items.length ? (props.expanded ? '▾' : '▸') : ' ')
+  const { theme } = props
+  const row = () => props.row
+  const fg = () => colorFor(theme, row().color)
+  const arrow = () => (row().items.length ? (props.expanded ? '▾' : '▸') : ' ')
+
+  const inputText = () => {
+    const share = row().inShare
+
+    return share === undefined ? '' : `${Math.round(share * 100)}% in`
+  }
+
+  const tokenText = () => {
+    const tokens = row().tokens
+
+    return tokens === undefined ? '' : formatTokens(tokens)
+  }
+
+  const percentText = () => {
+    const percent = row().percent
+
+    return percent === undefined ? '' : `${percent}%`
+  }
 
   return (
     <box>
-      <box id={rowID(row.key)} flexDirection="row" gap={1}>
+      <box id={rowID(row().key)} flexDirection="row" gap={1}>
         <text
           fg={props.selected ? theme.text.action.primary.base : theme.text.muted}
           flexShrink={0}
@@ -321,30 +352,24 @@ function BucketRow(props: {
           {props.selected ? '›' : ' '}
           {arrow()}
         </text>
-        <text fg={fg} flexGrow={1} flexShrink={1} minWidth={3} wrapMode="none" truncate>
-          {row.label}
+        <text fg={fg()} flexGrow={1} flexShrink={1} minWidth={3} wrapMode="none" truncate>
+          {row().label}
         </text>
-        <Show when={row.share !== undefined}>
-          <MiniBar theme={theme} fg={fg} width={props.width} share={row.share!} />
+        <Show when={row().share !== undefined}>
+          <MiniBar theme={theme} fg={fg()} width={props.width} share={row().share!} />
         </Show>
-        <Show when={row.inShare !== undefined}>
-          <text fg={theme.text.muted} flexShrink={0}>
-            {`${Math.round(row.inShare! * 100)}% in`.padStart(7)}
-          </text>
-        </Show>
-        <Show when={row.tokens !== undefined}>
-          <text fg={theme.text.base} flexShrink={0}>
-            {formatTokens(row.tokens!).padStart(6)}
-          </text>
-        </Show>
-        <Show when={row.percent !== undefined}>
-          <text fg={theme.text.muted} flexShrink={0}>
-            {`${row.percent}%`.padStart(4)}
-          </text>
-        </Show>
+        <text fg={theme.text.muted} width={inputShareWidth} flexShrink={0} wrapMode="none">
+          {inputText().padStart(inputShareWidth)}
+        </text>
+        <text fg={theme.text.base} width={props.tokenWidth} flexShrink={0} wrapMode="none">
+          {tokenText().padStart(props.tokenWidth)}
+        </text>
+        <text fg={theme.text.muted} width={4} flexShrink={0} wrapMode="none">
+          {percentText().padStart(4)}
+        </text>
       </box>
-      <Show when={props.expanded && row.items.length > 0}>
-        <Contributors theme={theme} row={row} />
+      <Show when={props.expanded && row().items.length > 0}>
+        <Contributors theme={theme} row={row()} />
       </Show>
     </box>
   )
@@ -356,36 +381,40 @@ function BucketGroups(props: {
   cursor: string | undefined
   expanded: ReadonlySet<string>
   width: number
+  tokenWidth: number
 }) {
   const { theme } = props
 
   return (
     <box gap={1}>
-      <For each={props.rows.groups.filter((group) => group.rows.length > 0)}>
+      <Index each={props.rows.groups}>
         {(group) => (
-          <box>
-            <box flexDirection="row" justifyContent="space-between">
-              <text fg={theme.text.base}>
-                <b>{group.name}</b>
-              </text>
-              <Show when={group.total !== undefined}>
-                <text fg={theme.text.base}>{formatTokens(group.total!)}</text>
-              </Show>
+          <Show when={group().rows.length > 0}>
+            <box>
+              <box flexDirection="row" justifyContent="space-between">
+                <text fg={theme.text.base}>
+                  <b>{group().name}</b>
+                </text>
+                <Show when={group().total !== undefined}>
+                  <text fg={theme.text.base}>{formatTokens(group().total!)}</text>
+                </Show>
+              </box>
+              <Index each={group().rows}>
+                {(row) => (
+                  <BucketRow
+                    theme={theme}
+                    row={row()}
+                    selected={props.cursor === row().key}
+                    expanded={props.expanded.has(row().key)}
+                    width={Math.min(24, Math.max(1, props.width - 24 - props.tokenWidth))}
+                    tokenWidth={props.tokenWidth}
+                  />
+                )}
+              </Index>
             </box>
-            <For each={group.rows}>
-              {(row) => (
-                <BucketRow
-                  theme={theme}
-                  row={row}
-                  selected={props.cursor === row.key}
-                  expanded={props.expanded.has(row.key)}
-                  width={Math.min(24, Math.max(1, props.width - 30))}
-                />
-              )}
-            </For>
-          </box>
+          </Show>
         )}
-      </For>
+      </Index>
       <Show when={props.rows.note}>
         <text fg={theme.text.muted}>{props.rows.note}</text>
       </Show>
@@ -512,6 +541,7 @@ function UsageDialog(props: DialogProps) {
   const [mode, setMode] = createSignal<ChartMode>('added')
   const [cursor, setCursor] = createSignal<string>()
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
+  const [slowRefresh, setSlowRefresh] = createSignal<View>()
   let scrollbox:
     | {
         scrollChildIntoView(child: string): void
@@ -527,6 +557,17 @@ function UsageDialog(props: DialogProps) {
     return store.dialogView(sessionID)
   })
   const usage = createMemo(() => view()?.usage)
+  // A queued follow-up may start before subscribers see the previous refresh finish.
+  const refresh = createMemo(() => (view()?.updating ? view() : undefined))
+  const status = createMemo(() => {
+    const current = view()
+
+    return refreshStatus(
+      current?.refreshFailed ? current.lastUpdated : undefined,
+      refresh() !== undefined && refresh() === slowRefresh(),
+      context.data.session.status(sessionID) === 'running',
+    )
+  })
   const rows = createMemo(() => {
     const data = usage()
 
@@ -534,8 +575,23 @@ function UsageDialog(props: DialogProps) {
   })
   const allRows = createMemo(() => rows()?.groups.flatMap((group) => group.rows) ?? [])
   const keys = createMemo(() => allRows().map((row) => row.key))
+  const tokenWidth = createMemo(() =>
+    allRows().reduce((width, row) => Math.max(width, formatTokens(row.tokens ?? 0).length), 6),
+  )
 
   createEffect(() => setConfig(props.loadConfig()))
+
+  createEffect(
+    on(refresh, (current) => {
+      setSlowRefresh(undefined)
+
+      if (current) {
+        const timer = setTimeout(() => setSlowRefresh(current), 400)
+
+        onCleanup(() => clearTimeout(timer))
+      }
+    }),
+  )
 
   createEffect(
     on(keys, (next, previous) => setCursor((key) => remapCursor(previous ?? [], next, key))),
@@ -639,12 +695,7 @@ function UsageDialog(props: DialogProps) {
 
               return (
                 <>
-                  <UsageHeader
-                    theme={theme}
-                    header={header()}
-                    running={context.data.session.status(sessionID) === 'running'}
-                    view={view()!}
-                  />
+                  <UsageHeader theme={theme} header={header()} status={status()} />
                   <Show when={bar()}>{(value) => <StackedBar theme={theme} bar={value()} />}</Show>
                   <Chart theme={theme} chart={chart()} mode={mode()} />
                   <BucketGroups
@@ -653,6 +704,7 @@ function UsageDialog(props: DialogProps) {
                     cursor={cursor()}
                     expanded={expanded()}
                     width={width()}
+                    tokenWidth={tokenWidth()}
                   />
                 </>
               )

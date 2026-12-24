@@ -5,7 +5,7 @@ An [OpenCode](https://opencode.ai) TUI plugin that shows how much of the model's
 ## What it does
 
 - **Prompt footer** — shows the context window share and compaction pressure. Warning starts at 80% of the compaction threshold, and urgent starts at 95%. Before usage is available, and immediately after compaction, the footer shows `ctx --`.
-- **`/context`** — shows usage, cache hit rate, a stacked bar with the compaction threshold, an **Added over time** chart, and a breakdown of session activity and setup rules. The dialog refreshes while open.
+- **`/context`** — shows usage, cache hit rate, a stacked bar with the compaction threshold, an **Added over time** chart, and a breakdown of session activity and setup rules. The dialog refreshes while open. `● live` means the session is running and the values are as of the last completed step.
 
 In the dialog, use `↑` and `↓` to select a row, `Enter` or `Space` to expand it, and `PgUp` or `PgDn` to scroll. Use `←` and `→` to switch the chart between Added, Total, and Cache. Press `r` to retry, `e` to save JSON to the system temporary directory, `c` to copy JSON if your terminal supports OSC 52, or `Esc` to close.
 

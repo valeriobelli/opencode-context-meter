@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { ModelRef, TriggerFields } from '../core/usage'
 
 export type StoreEvent =
@@ -95,11 +96,21 @@ function shouldRefetch(entry: Entry<unknown>, type: StoreEvent['type']): boolean
   return true
 }
 
+function hasSameDialogInfo<Usage>(view: DialogView<Usage>, result: FetchResult): boolean {
+  return result.ok && view.state === 'ready' && isDeepStrictEqual(view.info, result.info)
+}
+
 function dialogAfter<Usage>(
   view: DialogView<Usage>,
   result: FetchResult,
-  usage: Usage | null,
+  parse: StoreDeps<Usage>['parse'],
 ): DialogView<Usage> {
+  if (hasSameDialogInfo(view, result)) {
+    return { ...view, lastUpdated: new Date(), updating: false, refreshFailed: false }
+  }
+
+  const usage = result.ok ? parse(result.info) : null
+
   if (result.ok && usage !== null) {
     return {
       state: 'ready',
@@ -184,9 +195,7 @@ export function createUsageStore<Usage>(deps: StoreDeps<Usage>): UsageStore<Usag
     }
 
     if (topItems === 20 && entry.dialog) {
-      const usage = result.ok ? deps.parse(result.info) : null
-
-      entry.dialog = dialogAfter(entry.dialog, result, usage)
+      entry.dialog = dialogAfter(entry.dialog, result, (info) => deps.parse(info))
     }
   }
 

@@ -3,6 +3,7 @@ import type { Context } from '@opencode/plugin/tui/context'
 import { useTerminalDimensions, type ScrollBoxProps } from '@opentui/solid'
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js'
 import type { CompactionConfig } from '../core/advice'
+import { canCopy, exportDocument } from '../core/export'
 import { formatTokens, pressureFeedback } from '../core/footer'
 import {
   buildBar,
@@ -14,6 +15,7 @@ import {
   type ChartMode,
 } from '../core/layout'
 import type { ServerUsage } from '../core/usage'
+import { saveExportFile } from './export-file'
 import type { UsageStore } from './usage-store'
 
 export const DIALOG_TITLE = 'Context usage'
@@ -375,6 +377,92 @@ function unmodifiedKey(event: Parameters<NonNullable<ScrollBoxProps['onKeyDown']
   return !event.ctrl && !event.meta && !event.option
 }
 
+const exportErrors = {
+  file: "Couldn't save context usage.",
+  clipboard: 'Clipboard copy failed. Use e to save a file',
+}
+
+async function loadExport(context: Context, sessionID: string, now: Date, view: View) {
+  if (!view || (view.state !== 'ready' && view.state !== 'unsupported')) {
+    context.ui.toast.show({ message: 'Nothing to export yet' })
+
+    return undefined
+  }
+
+  const rawResult = await context.client.experimental.session
+    .contextRaw({ sessionID })
+    .then((raw) => ({ raw }))
+    .catch((error: unknown) => ({
+      rawError: error instanceof Error ? error.message : String(error),
+    }))
+
+  return exportDocument({
+    now,
+    usage: view.info,
+    unrecognised: view.state === 'unsupported',
+    ...rawResult,
+  })
+}
+
+function copyExport(context: Context, document: Record<string, unknown>) {
+  const { renderer } = context
+  const { toast } = context.ui
+  const text = JSON.stringify(document)
+
+  if (!canCopy(text) || !renderer.isOsc52Supported()) {
+    toast.show({ variant: 'warning', message: 'Clipboard copy unavailable. Use e to save a file' })
+
+    return
+  }
+
+  if (!renderer.copyToClipboardOSC52(text)) {
+    toast.show({ variant: 'error', message: exportErrors.clipboard })
+
+    return
+  }
+
+  toast.show({
+    variant: 'success',
+    message: 'Copied to clipboard. If nothing arrived, use e to save a file',
+  })
+}
+
+async function saveExport(
+  context: Context,
+  sessionID: string,
+  now: Date,
+  document: Record<string, unknown>,
+) {
+  const path = await saveExportFile(sessionID, now, JSON.stringify(document, null, 2))
+  const missing = 'rawError' in document ? ' (raw part is missing)' : ''
+
+  context.ui.toast.show({ variant: 'success', message: `Saved context usage to ${path}${missing}` })
+}
+
+async function exportUsage(
+  context: Context,
+  sessionID: string,
+  view: View,
+  destination: keyof typeof exportErrors,
+) {
+  try {
+    const now = new Date()
+    const document = await loadExport(context, sessionID, now, view)
+
+    if (!document) {
+      return
+    }
+
+    if (destination === 'clipboard') {
+      copyExport(context, document)
+    } else {
+      await saveExport(context, sessionID, now, document)
+    }
+  } catch {
+    context.ui.toast.show({ variant: 'error', message: exportErrors[destination] })
+  }
+}
+
 function UsageDialog(props: DialogProps) {
   const { context, store, sessionID, version } = props
   const { theme } = context
@@ -436,8 +524,6 @@ function UsageDialog(props: DialogProps) {
     setMode((current) => modes[(modes.indexOf(current) + modes.length + delta) % modes.length]!)
   }
 
-  const placeholder = () =>
-    context.ui.toast.show({ message: 'Export arrives in the next version.' })
   const keyActions = new Map<string, () => void>([
     ['up', () => moveCursor(-1)],
     ['down', () => moveCursor(1)],
@@ -447,8 +533,8 @@ function UsageDialog(props: DialogProps) {
     ['space', toggleRow],
     ['escape', () => context.ui.dialog.clear()],
     ['r', () => store.retry(sessionID)],
-    ['e', placeholder],
-    ['c', placeholder],
+    ['e', () => void exportUsage(context, sessionID, view(), 'file')],
+    ['c', () => void exportUsage(context, sessionID, view(), 'clipboard')],
   ])
 
   const onKeyDown: NonNullable<ScrollBoxProps['onKeyDown']> = (event) => {

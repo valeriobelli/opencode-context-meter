@@ -1,6 +1,6 @@
 # TUI Context Usage View — Design
 
-**Status:** Design agreed with the user and revised after two independent reviews. Awaiting user approval of this written spec. Implementation plan not yet written.
+**Status:** Design agreed with the user and revised after three independent reviews. Awaiting user approval of this written spec. Implementation plan not yet written.
 
 ## Goal
 
@@ -57,15 +57,18 @@ Core modules keep importing no packages. The TUI imports only from core.
   - to `footer.ts`, from view.ts: `resolveUsage` with `describeModel`, `modelLabelFor` and `matchesModelRef`, the types `ModelRefLike`, `ModelInfoLike`, `ViewMessage`, and the `Usage` type **renamed to `LocalUsage`** (to avoid a clash with the server type), `pressureFeedback`, `footerLabel` and its `bar` helper
   - to `footer.ts`, from report.ts: `formatTokens` (the dialog uses it too)
   - to `distribute.ts`, from estimate.ts: `distribute`
+  - `footer.ts` exports only what `src/tui` and the tests import. The message-shape types (`MessageLike`, `AssistantPartLike`, `ToolContentLike`, `FileAttachmentLike`, `PromptTokens`) stay module-private, so fallow does not report unused exports.
+  - `DIALOG_TITLE` ("Context composition (estimated)") is replaced by `DIALOG_TITLE = 'Context usage'` in `src/tui/dialog.tsx`. The "open a session first" alert in `index.tsx` imports it from there.
   - `meter()` is replaced by `footerState(local: LocalUsage, config, trigger?)`. It keeps the guards `estimateComposition` had: tokens must be finite and non-negative and are rounded; the percent is computed only when the limit is defined, finite and greater than 0. It gets its pressure from `resolvePressure`. `footerLabel` takes `{ promptTokens, contextPercent }` instead of a `CompositionEstimate`.
   - Explicitly removed (Desktop-only): `fallbackModelRef`, `sessionUsageMessages`, `SessionUsageLike`, `loadReport`, `nextReportRequest`, `settleReport`, `reportPanel`, `pageMarkdown`, `categoryRows`, `rankContributors` and all composition estimation.
-- Tests: the footer tests in `test/view.check.ts` move to `test/footer.check.ts`, adapted to the new signatures. Tests for `fallbackModelRef`, `sessionUsageMessages` and the report functions are deleted, as are `test/estimate.check.ts`, `test/report.check.ts`, `test/request.check.ts`, `test/manifest.check.ts`, and the `compactionBenefit` tests in `test/advice.check.ts`. The `distribute` tests (if any) move with it. Also delete `scripts/sync-plugin-version.ts`.
+- Tests: the footer tests in `test/view.check.ts` move to `test/footer.check.ts`, adapted to the new signatures. The `findAssistantUsage` compaction-boundary tests and the `promptTokensFromUsage` tests in `test/estimate.check.ts` also move to `footer.check.ts` before that file is deleted. Tests for `fallbackModelRef`, `sessionUsageMessages` and the report functions are deleted, as are `test/estimate.check.ts`, `test/report.check.ts`, `test/request.check.ts`, `test/manifest.check.ts`, and the `compactionBenefit` tests in `test/advice.check.ts`. The `distribute` tests (if any) move with it. Also delete `scripts/sync-plugin-version.ts`.
 - Config that points at removed parts:
   - `oxlint.config.ts`: the `src/server/**` and `src/gui/**` overrides, and the TUI rule that allows `../server/rpc`. The TUI rule then allows only `../core/*`.
   - `.fallowrc.jsonc`: the `src/gui/init.ts` entry and `ignoreDependencies: @opencode/ui`
   - `package.json` `typecheck`: drop `tsc --noEmit -p src/gui`. `tsconfig.json`: drop `exclude: src/gui`.
   - `.changeset/opencode-2-6-desktop-plugin.md`: delete it. It announces the Desktop part, and the same release now removes it.
   - `src/locales/en.json`: nothing references it; delete it.
+  - `.fallow-health.json`: it still targets removed files (for example `src/estimate.ts`). Regenerate the baseline after the removals.
   - `.github/workflows/release.yml` runs `version-packages`; it keeps working once the script drops the sync step. No other workflow references removed paths.
 - Package exports `"."` (the server entry), `./gui-experimental` and `./rpc`. Only `./tui` and `./package.json` remain, and the root `tui.ts` stays. How OpenCode 2.6 resolves `"."` is not confirmed, so the install check (see Testing) confirms that the TUI part loads and no server part is expected.
 
@@ -87,20 +90,26 @@ Labels match native Desktop.
 
 One rule, `resolvePressure`, used by both the header and the footer, so they always pick the threshold the same way.
 
-- `compactionPressure` in `advice.ts` gains an optional `threshold: number`. When it is given and greater than 0, the function skips the config-loaded and limits checks and computes `percent = tokens / threshold × 100` and the status from it with the existing bands (below 80% low, 80% to below 95% warning, 95% and above urgent). When it is not given, behaviour is unchanged.
+- A trigger is **valid** only when it is a finite number greater than 0. Anything else counts as absent.
+- `compactionPressure` in `advice.ts` gains an optional `threshold: number`. When it is given and valid, the function skips the config-loaded and limits checks and computes `percent = tokens / threshold × 100` and the status from it with the existing bands (below 80% low, 80% to below 95% warning, 95% and above urgent). If the tokens are invalid (not finite or negative), it returns `{ status: "unknown", threshold }`, as the existing path does. When `threshold` is not given, behaviour is unchanged.
 - `resolvePressure({ tokens, trigger, config, limits })`, in order:
   1. Local config has loaded and has auto-compaction off (`auto === false`) → `disabled`. An explicit user setting wins.
-  2. A **fresh** server trigger exists (see Trigger freshness) → `compactionPressure` with `threshold: trigger`.
+  2. A valid trigger is supplied by the caller → `compactionPressure` with `threshold: trigger`, even if the local config has not loaded or the local limits are missing.
   3. Otherwise → `compactionPressure` with the local estimate, as today (`unknown` when the config or limits are not available).
+- **Which trigger each caller supplies:**
+  - **Header and bar marker:** the `compactionTrigger` of the `Info` the dialog is rendering, always. It belongs to the same snapshot as `measured`, so the header and the marker never use different thresholds in one frame. Freshness does not apply to the dialog.
+  - **Footer:** the store's trigger, only when it is fresh (see Trigger freshness). Otherwise none, so rule 3 applies.
+- The server sends `compactionTrigger` and `reserve` as separate fields, so the trigger is the point where compaction fires after the reserve, like the local threshold (`window − reserve`). Taking 80% and 95% of it therefore keeps today's meaning. The manual check confirms this.
 - The manual check (see Testing) confirms that the server omits `compactionTrigger` when auto-compaction is off. If it does not, rule 1 still keeps the result correct.
-- Known difference: the header uses `window.measured` as tokens, the footer the latest local step. Right after a step, the footer updates at once and the dialog follows after its refetch (500 ms debounce plus the request). The threshold source is always the same.
+- Known difference: the header uses `window.measured` as tokens, the footer the latest local step. Right after a step, the footer updates at once and the dialog follows after its refetch (500 ms debounce plus the request). While an invalidating event is unanswered, the footer falls back to the local estimate while the dialog still shows the trigger of its last snapshot; both converge after the next fetch.
 
 ### Trigger freshness
 
-- The store keeps, per watched session, `{ trigger, limit, epoch, triggerEpoch }`. `epoch` is a counter.
+- The store keeps, per watched session, `{ generation, trigger, limit, epoch, triggerEpoch, lastFetchFailed }`. `epoch` is a counter. `generation` is a store-wide increasing number assigned when the entry is created, so a re-created entry for the same session never matches an older one.
 - Invalidating events increment `epoch`: `session.compaction.ended`, `session.model.selected`, `config.updated` (every watched session), and the **first** `session.step.ended` after a `session.model.selected` (in case the server derives the trigger from the last step's model).
-- Each fetch records the `epoch` at the moment it starts. Its result sets `trigger`, `limit` and `triggerEpoch = startEpoch` only if `startEpoch === epoch` when the result arrives. Otherwise the result's trigger is ignored (the dialog may still render the result; see Live updates).
-- The trigger is **fresh** when `triggerEpoch === epoch`.
+- Each fetch records the entry `generation` and the `epoch` at the moment it starts. A result whose `generation` no longer matches the session's current entry (or whose entry is gone) is dropped entirely. Otherwise it sets `trigger`, `limit` and `triggerEpoch = startEpoch` only if `startEpoch === epoch` when the result arrives. Otherwise the result's trigger is ignored (the dialog may still render the result; see Live updates).
+- The trigger is **fresh** when `triggerEpoch === epoch` and the stored trigger is valid.
+- **Retry while missing:** while a watched session has no fresh valid trigger, or its last fetch failed (`lastFetchFailed`), `session.step.ended` is also a refetch event for footer interest (debounced as usual). Once a fresh valid trigger is stored, ordinary steps stop causing footer fetches. This way a failed first fetch, or a new session whose first response has no trigger, recovers on the next step.
 - When the trigger is fresh, the footer also uses the server's `limit` for its percent instead of the local model's `limit.context`, so footer and header percent agree.
 
 ## Dialog
@@ -177,14 +186,15 @@ Setup & rules                                                      45k
 - `src/tui/usage-store.ts` subscribes once, with `context.data.on`, to `session.step.ended`, `session.compaction.ended`, `session.revert.committed`, `session.model.selected` and `config.updated`. The session events carry `data.sessionID`. `config.updated` applies to every watched session.
 - Interest, tracked per session. A session with both kinds uses the union of their events.
   - **Dialog**: registered when the dialog opens and removed in the dialog's `onClose` (`dialog.show(render, onClose)`). Refetch after `session.step.ended`, `session.compaction.ended` and `session.revert.committed`.
-  - **Footer**: only for the session the footer currently renders. When the footer renders a different session (or none), interest in the previous one is dropped. Refetch after the invalidating events (see Trigger freshness) and once when the footer first shows the session.
-- A session with no interest left is deleted from the store, including its stored results. Footer-only sessions keep only `{ trigger, limit, epoch, triggerEpoch }`, never the full `Info`. Dialog sessions also keep the latest parsed `ServerUsage` and the unparsed `Info` (for export).
+  - **Footer**: registered from a reactive effect, not from the body of `render`. Inside the slot's `render`, `createEffect(on(() => input.sessionID, (id) => { if (id) onCleanup(store.watchFooter(id)) }))`. When the session ID changes, or the footer unmounts (for example when the home screen replaces the session prompt), Solid runs the cleanup, which releases the interest. Refetch after the events listed under Trigger freshness. The first registration for a session with no entry fetches immediately (no debounce).
+- Interest is **reference-counted** per session and kind (`watchFooter` and `watchDialog` each return a release function). Several mounted footers, or a footer and a dialog on the same session, are fine. An entry is deleted only when its total count reaches 0, so it is never deleted while a dialog for that session is open.
+- A session whose interest count reaches 0 is deleted from the store, including its stored results. Footer-only sessions keep only `{ trigger, limit, epoch, triggerEpoch }`, never the full `Info`. Dialog sessions also keep the latest parsed `ServerUsage` and the unparsed `Info` (for export).
 - Fetch scheduling, per session:
   - After a relevant event, wait 500 ms for more events (trailing debounce), then fetch.
   - At most one request in flight. An event, or a dialog opening, during a request schedules exactly one follow-up after it completes.
   - Opening the dialog fetches without the debounce (or, if a request is in flight, schedules the follow-up).
-  - `topItems` is decided when a request starts: 20 if a dialog is open for the session, 1 otherwise. The footer uses 1 rather than 0, because it is not confirmed that the server treats 0 as "no items". A result fetched with `topItems: 1` is used only for the trigger and limit. It never fills the dialog's rows, so the dialog never shows truncated item lists.
-- Results that arrive after the session's interest has been removed, or after dispose, are dropped.
+  - `topItems` is decided when a request starts: 20 if a dialog is open for the session, 1 otherwise. A dialog that opens while a `topItems: 1` request runs gets its data from the follow-up request. The footer uses 1 rather than 0, because it is not confirmed that the server treats 0 as "no items". A result fetched with `topItems: 1` is used only for the trigger and limit. It never fills the dialog's rows, so the dialog never shows truncated item lists.
+- Results that arrive after the session's entry was deleted or re-created (generation mismatch), or after dispose, are dropped.
 - A dialog keeps its UI state across updates: chart mode, expanded rows and the cursor are keyed by bucket ID, so they stay put when values or row order change. If the selected row disappears, the cursor moves to the nearest remaining row. Scroll position stays the same.
 - While an update request runs after the first load, the header shows a muted "updating…". If an update fails or returns an unrecognised shape, the dialog keeps the last good data and adds a muted note: "Last updated <local time>; refresh failed". The next event tries again, and so does `r`.
 - On plugin dispose: unsubscribe all events, clear every pending debounce timer, and mark the store disposed so in-flight results are dropped.
@@ -192,8 +202,8 @@ Setup & rules                                                      45k
 ### Export
 
 - Requests `contextRaw({ sessionID, includePrompt: false })`.
-- Builds `{ exportedAt, usage, raw }` and removes every `text` field at any depth. `usage` is the unparsed server `Info` held by the store, not the parsed `ServerUsage`, so fields the plugin does not know survive.
-- File name: `opencode-context-<id>-<stamp>.json` in `os.tmpdir()`, where `<id>` is the session ID with every character outside `[A-Za-z0-9_-]` replaced by `_`, and `<stamp>` is the UTC time as `YYYYMMDDTHHMMSSZ` (no `:` or `.`, valid on every platform).
+- Builds `{ exportedAt, usage, raw }`, where `exportedAt` is an ISO 8601 UTC string (`new Date().toISOString()`), and removes every property named `text` at any depth, in objects and inside arrays. `usage` is the unparsed server `Info` held by the store, not the parsed `ServerUsage`, so fields the plugin does not know survive.
+- File name: `opencode-context-<id>-<stamp>.json` in `os.tmpdir()`, where `<id>` is the session ID with every character outside `[A-Za-z0-9_-]` replaced by `_`, and `<stamp>` is the UTC time as `YYYYMMDDTHHMMSSmmmZ` (with milliseconds; no `:` or `.`, valid on every platform). If the file already exists (`EEXIST`), it retries once with a `-1` suffix before the extension; a second failure is an error toast.
 - `e` creates the file with flags `wx` and mode `0o600` (it fails rather than following an existing file or symlink in a shared `/tmp`) and shows a toast with the path.
 - `c` copies the same JSON (compact) with `context.renderer.copyToClipboardOSC52(text)`. Before copying, the dialog checks `renderer.isOsc52Supported()`. If OSC 52 is not supported, or the payload is over 100 KB (some terminals and tmux cap OSC 52 payloads), it does not copy and shows a toast suggesting `e`. Otherwise it copies and the toast says "Copied to clipboard. If nothing arrived, use e to save a file", because a `true` return does not prove the terminal accepted the text. If the call returns `false`, an error toast suggests `e`.
 
@@ -223,7 +233,7 @@ Setup & rules                                                      45k
 - Pressure from `resolvePressure` with the local tokens and the store's trigger for the session (see Pressure). With a fresh trigger, the percent uses the server `limit`.
 - Behaviour after compaction does not change: the existing rule in `findAssistantUsage` (no assistant usage after the completed compaction → `ctx --`) still decides when tokens are unknown.
 - The label text and colours stay the same; only the threshold and limit sources change.
-- The footer never makes a request from inside `render`. Rendering registers footer interest for the session in the store (see Live updates).
+- The footer never makes a request from inside the body of `render`. A reactive effect registers and releases footer interest (see Live updates).
 
 ## Privacy
 
@@ -235,12 +245,12 @@ Existing `node --test` setup (`test/*.check.ts`).
 
 - `usage.check.ts`: accepts a recorded 2.6.7 response fixture (recorded once from a live session, labels anonymised). Returns `null` for missing or mistyped required fields. Keeps unknown bucket IDs.
 - `layout.check.ts`: grouping and order; unattributed computation and clamping; percentages adding up to 100; stacked-bar widths adding up to exactly `U` (including `Σ buckets > measured` and `measured > limit`); zero denominators (`D` 0, `inTok + outTok` 0, cache); merged Cache-mode columns; threshold column; merging steps when they don't fit; negative deltas; all three chart modes and their peak labels; "N% in"; "+K more" line; hidden zero rows; empty palette; dialog-state re-mapping after an update.
-- `pressure.check.ts` and `advice.check.ts`: `compactionPressure` with a `threshold` and no config or limits; `resolvePressure` precedence (explicit `auto: false` beats a server trigger; a fresh trigger beats the local estimate; a stale trigger falls back to the local estimate); config not loaded yet plus a fresh trigger.
+- `pressure.check.ts` and `advice.check.ts`: `compactionPressure` with a `threshold` and no config or limits; invalid tokens with a `threshold`; invalid triggers (0, negative, `NaN`, `Infinity`) treated as absent; `resolvePressure` precedence (explicit `auto: false` beats a server trigger; a fresh trigger beats the local estimate; a stale trigger falls back to the local estimate); config not loaded yet plus a fresh trigger.
 - `export.check.ts`: document shape; uses the unparsed `Info` (unknown fields survive); no `text` field at any depth; the `rawError` path; the clipboard size check; file name sanitising (unsafe session ID characters, timestamp format).
-- `usage-store.check.ts` (fake fetch, fake event source, fake scheduler): debounce collapses bursts into one fetch; one request in flight with exactly one follow-up; a dialog opening during a footer fetch gets a follow-up with `topItems: 20`; `topItems: 1` results never fill dialog rows; events for unwatched sessions do nothing; footer interest moves with the rendered session and the old entry is deleted; closing the dialog removes dialog interest and stored results; the epoch rule (a fetch started before an invalidating event does not freshen the trigger; the first step after a model switch invalidates); a failed update keeps the previous value and marks the error; results after interest removal or dispose are dropped; dispose unsubscribes and clears timers.
-- `footer.check.ts`: the moved footer tests; `footerState` guards (non-finite and negative tokens, limit 0 or missing); server `limit` used when the trigger is fresh.
+- `usage-store.check.ts` (fake fetch, fake event source, fake scheduler): debounce collapses bursts into one fetch; one request in flight with exactly one follow-up; a dialog opening during a footer fetch gets a follow-up with `topItems: 20`; `topItems: 1` results never fill dialog rows; events for unwatched sessions do nothing; footer interest is reference-counted and released on cleanup (session change and unmount), and the entry is deleted only when every count is 0; an entry is never deleted while a dialog for the session is open; a result for a deleted and re-created entry (A → B → A while a fetch for A runs) is dropped by the generation check; the first footer registration fetches immediately; while the trigger is missing or the last fetch failed, `session.step.ended` triggers a footer refetch, and stops doing so once a fresh trigger is stored; closing the dialog removes dialog interest and stored results; the epoch rule (a fetch started before an invalidating event does not freshen the trigger; the first step after a model switch invalidates); a failed update keeps the previous value and marks the error; results after interest removal or dispose are dropped; dispose unsubscribes and clears timers.
+- `footer.check.ts`: the moved footer tests, including the `findAssistantUsage` compaction-boundary and `promptTokensFromUsage` tests from `estimate.check.ts`; `footerState` guards (non-finite and negative tokens, limit 0 or missing); server `limit` used when the trigger is fresh.
 - Install check: add the local checkout to `plugins`, restart, and confirm the TUI part loads with only the `./tui` export (no `"."`), the footer renders and `/context` opens.
-- Manual check, on the same idle session in the TUI and native Desktop: compare totals, row values and cache hit; confirm whether the server omits `compactionTrigger` with auto-compaction off; switch models and confirm the footer's trigger follows the new model after the next step; export and confirm no prompt text in `wire` or anywhere else. Report any mismatch instead of adjusting numbers to fit.
+- Manual check, on the same idle session in the TUI and native Desktop: compare totals, row values and cache hit; compare `compactionTrigger` with the local `window − reserve` to confirm the trigger already excludes the reserve; confirm whether the server omits `compactionTrigger` with auto-compaction off; switch models and confirm the footer's trigger follows the new model after the next step; export and confirm no prompt text in `wire` or anywhere else. Report any mismatch instead of adjusting numbers to fit.
 
 ## Release
 
@@ -248,6 +258,17 @@ Existing `node --test` setup (`test/*.check.ts`).
 - README: rewrite "What it does" and "How it works" (OpenCode computes the numbers; the API is experimental), "Privacy" (as above) and the Development section. Remove the Desktop sections and install notes.
 - `package.json`: update `exports` (`./tui`, `./package.json`) and `files` (add `tui.ts`), set `@opencode/plugin` devDependency to 2.6.7 and reinstall (the local `node_modules` has a stale 2.4.3), remove `sync-plugin-version` from `version-packages`, update `description` and `keywords` (drop `desktop`, `gui`).
 - `pnpm run check` passes.
+
+## Implementation order
+
+One plan, in four milestones, each ending with `pnpm run check` passing:
+
+1. Removals, `footer.ts`, `distribute.ts` and `pressure.ts` (with the `advice.ts` change), The old dialog depends on removed code, so until milestone 3 `/context` shows an alert: "The context view is being rebuilt in this version." These intermediate commits stay on the feature branch and are never released.
+2. `usage-store.ts` and trigger freshness, wired to the footer.
+3. `usage.ts`, `layout.ts` and the new dialog with live updates.
+4. Export and copy, README, changeset, install check and manual check.
+
+If the plan grows beyond one review cycle, split it after milestone 2.
 
 ## Out of scope
 

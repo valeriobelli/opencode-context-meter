@@ -142,6 +142,61 @@ await test('keeps invalid inputs unknown and retains a valid threshold without p
   }
 })
 
+const serverPressure = { threshold: 100_000, config: undefined, limits: undefined }
+
+await test('uses a valid threshold without local config or limits', () => {
+  assert.deepEqual(compactionPressure({ ...serverPressure, promptTokens: 85_000 }), {
+    status: 'warning',
+    threshold: 100_000,
+    percent: 85,
+  })
+})
+
+await test('ignores invalid local buffer and auto settings with a valid threshold', () => {
+  assert.deepEqual(
+    compactionPressure({
+      ...serverPressure,
+      config: { buffer: 'nonsense', auto: null as unknown as boolean },
+      limits,
+      promptTokens: 85_000,
+    }),
+    { status: 'warning', threshold: 100_000, percent: 85 },
+  )
+})
+
+await test('an explicit auto false disables pressure even with a valid threshold', () => {
+  assert.deepEqual(
+    compactionPressure({ ...serverPressure, config: { auto: false }, promptTokens: 85_000 }),
+    { status: 'disabled' },
+  )
+})
+
+await test('keeps the valid threshold when prompt tokens are invalid', () => {
+  assert.deepEqual(compactionPressure({ ...serverPressure, promptTokens: -1 }), {
+    status: 'unknown',
+    threshold: 100_000,
+  })
+})
+
+await test('ignores invalid thresholds and uses the local estimate', () => {
+  const local = { config, limits, promptTokens: 85_000 }
+  const expected = compactionPressure(local)
+
+  for (const threshold of [0, NaN, Infinity, -5]) {
+    assert.deepEqual(compactionPressure({ ...local, threshold }), expected)
+  }
+})
+
+await test('uses the existing unrounded pressure bands with a valid threshold', () => {
+  const status = (promptTokens: number) =>
+    compactionPressure({ ...serverPressure, promptTokens }).status
+
+  assert.equal(status(79_999), 'low')
+  assert.equal(status(80_000), 'warning')
+  assert.equal(status(94_999), 'warning')
+  assert.equal(status(95_000), 'urgent')
+})
+
 const composition = {
   promptTokens: 100,
   systemTokens: 30,

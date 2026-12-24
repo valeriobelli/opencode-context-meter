@@ -39,6 +39,23 @@ export type CompactionPressure =
 const validCount = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value) && value >= 0
 
+const validTrigger = (value: number | undefined): value is number =>
+  value !== undefined && Number.isFinite(value) && value > 0
+
+function pressureFor(promptTokens: number | undefined, threshold: number): CompactionPressure {
+  if (!validCount(promptTokens)) {
+    return { status: 'unknown', threshold }
+  }
+
+  const percent = (promptTokens / threshold) * 100
+
+  return {
+    status: percent >= 95 ? 'urgent' : percent >= 80 ? 'warning' : 'low',
+    threshold,
+    percent,
+  }
+}
+
 function compactionThreshold(
   window: number,
   buffer: CompactionConfig['buffer'],
@@ -67,13 +84,19 @@ export function compactionPressure({
   config,
   limits,
   promptTokens,
+  threshold,
 }: {
   readonly config: CompactionConfig | undefined
   readonly limits: ModelLimits | undefined
   readonly promptTokens: number | undefined
+  readonly threshold?: number
 }): CompactionPressure {
   if (config?.auto === false) {
     return { status: 'disabled' }
+  }
+
+  if (validTrigger(threshold)) {
+    return pressureFor(promptTokens, threshold)
   }
 
   if (!config || (config.auto !== undefined && config.auto !== true) || !limits) {
@@ -92,23 +115,13 @@ export function compactionPressure({
     return { status: 'unknown' }
   }
 
-  const threshold = compactionThreshold(window, config.buffer)
+  const localThreshold = compactionThreshold(window, config.buffer)
 
-  if (threshold === undefined) {
+  if (localThreshold === undefined) {
     return { status: 'unknown' }
   }
 
-  if (!validCount(promptTokens)) {
-    return { status: 'unknown', threshold }
-  }
-
-  const percent = (promptTokens / threshold) * 100
-
-  return {
-    status: percent >= 95 ? 'urgent' : percent >= 80 ? 'warning' : 'low',
-    threshold,
-    percent,
-  }
+  return pressureFor(promptTokens, localThreshold)
 }
 
 export interface BenefitInput {

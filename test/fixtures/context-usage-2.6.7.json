@@ -1,0 +1,1382 @@
+{
+  "sessionID": "ses_fixture",
+  "throughSeq": 1236,
+  "compacted": true,
+  "compactionCount": 1,
+  "estimatedTotal": 103810,
+  "window": {
+    "measured": 117244,
+    "limit": 432000,
+    "compactionTrigger": 367200,
+    "reserve": 64800,
+    "lastOutput": 157,
+    "lastReasoning": 0,
+    "model": {
+      "id": "example-model",
+      "providerID": "example",
+      "variant": "high"
+    }
+  },
+  "cache": {
+    "last": {
+      "input": 2,
+      "cacheRead": 117045,
+      "cacheWrite": 197
+    },
+    "session": {
+      "input": 54,
+      "cacheRead": 2246589,
+      "cacheWrite": 110869
+    },
+    "misses": 0
+  },
+  "media": {
+    "count": 0,
+    "bytes": 0
+  },
+  "prompt": {
+    "source": "live",
+    "system": [
+      {
+        "label": "label-5",
+        "source": "source-6",
+        "chars": 1808,
+        "tokens": 452
+      },
+      {
+        "label": "label-7",
+        "source": "source-8",
+        "chars": 81,
+        "tokens": 20
+      },
+      {
+        "label": "label-9",
+        "source": "source-10",
+        "chars": 8121,
+        "tokens": 2320
+      },
+      {
+        "label": "label-11",
+        "source": "source-12",
+        "chars": 636,
+        "tokens": 159
+      },
+      {
+        "label": "label-13",
+        "source": "source-14",
+        "chars": 38831,
+        "tokens": 9708
+      },
+      {
+        "label": "label-15",
+        "source": "source-16",
+        "chars": 725,
+        "tokens": 181
+      },
+      {
+        "label": "label-17",
+        "source": "source-18",
+        "chars": 29,
+        "tokens": 7
+      },
+      {
+        "label": "label-19",
+        "source": "source-20",
+        "chars": 290,
+        "tokens": 73
+      },
+      {
+        "label": "label-21",
+        "source": "source-22",
+        "chars": 180,
+        "tokens": 45
+      }
+    ],
+    "tools": [
+      {
+        "label": "label-23",
+        "source": "source-24",
+        "chars": 1505,
+        "tokens": 430
+      },
+      {
+        "label": "label-25",
+        "source": "source-26",
+        "chars": 618,
+        "tokens": 177
+      },
+      {
+        "label": "label-27",
+        "source": "source-28",
+        "chars": 1190,
+        "tokens": 340
+      },
+      {
+        "label": "label-29",
+        "source": "source-30",
+        "chars": 627,
+        "tokens": 179
+      },
+      {
+        "label": "label-31",
+        "source": "source-32",
+        "chars": 1414,
+        "tokens": 404
+      },
+      {
+        "label": "label-33",
+        "source": "source-34",
+        "chars": 889,
+        "tokens": 254
+      },
+      {
+        "label": "label-35",
+        "source": "source-36",
+        "chars": 1664,
+        "tokens": 475
+      },
+      {
+        "label": "label-37",
+        "source": "source-38",
+        "chars": 462,
+        "tokens": 132
+      },
+      {
+        "label": "label-39",
+        "source": "source-40",
+        "chars": 1888,
+        "tokens": 539
+      },
+      {
+        "label": "label-41",
+        "source": "source-42",
+        "chars": 762,
+        "tokens": 218
+      },
+      {
+        "label": "label-43",
+        "source": "source-44",
+        "chars": 410,
+        "tokens": 117
+      },
+      {
+        "label": "label-45",
+        "source": "source-46",
+        "chars": 518,
+        "tokens": 148
+      },
+      {
+        "label": "label-47",
+        "source": "source-48",
+        "chars": 1271,
+        "tokens": 363
+      }
+    ]
+  },
+  "buckets": [
+    {
+      "id": "shell",
+      "tokens": 31610,
+      "count": 17,
+      "items": [
+        {
+          "id": "id-50",
+          "label": "label-51",
+          "tokens": 9123,
+          "chars": 21394,
+          "ref": {
+            "kind": "kind-52",
+            "messageID": "messageID-53",
+            "partID": "partID-54",
+            "toolName": "toolName-55"
+          }
+        },
+        {
+          "id": "id-56",
+          "label": "label-57",
+          "tokens": 7514,
+          "chars": 18803,
+          "ref": {
+            "kind": "kind-58",
+            "messageID": "messageID-59",
+            "partID": "partID-60",
+            "toolName": "toolName-61"
+          }
+        },
+        {
+          "id": "id-62",
+          "label": "label-63",
+          "tokens": 6029,
+          "chars": 15729,
+          "ref": {
+            "kind": "kind-64",
+            "messageID": "messageID-65",
+            "partID": "partID-66",
+            "toolName": "toolName-67"
+          }
+        },
+        {
+          "id": "id-68",
+          "label": "label-69",
+          "tokens": 3190,
+          "chars": 7694,
+          "ref": {
+            "kind": "kind-70",
+            "messageID": "messageID-71",
+            "partID": "partID-72",
+            "toolName": "toolName-73"
+          }
+        },
+        {
+          "id": "id-74",
+          "label": "label-75",
+          "tokens": 781,
+          "chars": 1341,
+          "ref": {
+            "kind": "kind-76",
+            "messageID": "messageID-77",
+            "partID": "partID-78",
+            "toolName": "toolName-79"
+          }
+        },
+        {
+          "id": "id-80",
+          "label": "label-81",
+          "tokens": 725,
+          "chars": 1478,
+          "ref": {
+            "kind": "kind-82",
+            "messageID": "messageID-83",
+            "partID": "partID-84",
+            "toolName": "toolName-85"
+          }
+        },
+        {
+          "id": "id-86",
+          "label": "label-87",
+          "tokens": 684,
+          "chars": 1907,
+          "ref": {
+            "kind": "kind-88",
+            "messageID": "messageID-89",
+            "partID": "partID-90",
+            "toolName": "toolName-91"
+          }
+        },
+        {
+          "id": "id-92",
+          "label": "label-93",
+          "tokens": 637,
+          "chars": 1799,
+          "ref": {
+            "kind": "kind-94",
+            "messageID": "messageID-95",
+            "partID": "partID-96",
+            "toolName": "toolName-97"
+          }
+        },
+        {
+          "id": "id-98",
+          "label": "label-99",
+          "tokens": 585,
+          "chars": 1343,
+          "ref": {
+            "kind": "kind-100",
+            "messageID": "messageID-101",
+            "partID": "partID-102",
+            "toolName": "toolName-103"
+          }
+        },
+        {
+          "id": "id-104",
+          "label": "label-105",
+          "tokens": 566,
+          "chars": 1451,
+          "ref": {
+            "kind": "kind-106",
+            "messageID": "messageID-107",
+            "partID": "partID-108",
+            "toolName": "toolName-109"
+          }
+        },
+        {
+          "id": "id-110",
+          "label": "label-111",
+          "tokens": 490,
+          "chars": 1016,
+          "ref": {
+            "kind": "kind-112",
+            "messageID": "messageID-113",
+            "partID": "partID-114",
+            "toolName": "toolName-115"
+          }
+        },
+        {
+          "id": "id-116",
+          "label": "label-117",
+          "tokens": 289,
+          "chars": 677,
+          "ref": {
+            "kind": "kind-118",
+            "messageID": "messageID-119",
+            "partID": "partID-120",
+            "toolName": "toolName-121"
+          }
+        },
+        {
+          "id": "id-122",
+          "label": "label-123",
+          "tokens": 279,
+          "chars": 400,
+          "ref": {
+            "kind": "kind-124",
+            "messageID": "messageID-125",
+            "partID": "partID-126",
+            "toolName": "toolName-127"
+          }
+        },
+        {
+          "id": "id-128",
+          "label": "label-129",
+          "tokens": 203,
+          "chars": 276,
+          "ref": {
+            "kind": "kind-130",
+            "messageID": "messageID-131",
+            "partID": "partID-132",
+            "toolName": "toolName-133"
+          }
+        },
+        {
+          "id": "id-134",
+          "label": "label-135",
+          "tokens": 197,
+          "chars": 320,
+          "ref": {
+            "kind": "kind-136",
+            "messageID": "messageID-137",
+            "partID": "partID-138",
+            "toolName": "toolName-139"
+          }
+        },
+        {
+          "id": "id-140",
+          "label": "label-141",
+          "tokens": 197,
+          "chars": 290,
+          "ref": {
+            "kind": "kind-142",
+            "messageID": "messageID-143",
+            "partID": "partID-144",
+            "toolName": "toolName-145"
+          }
+        },
+        {
+          "id": "id-146",
+          "label": "label-147",
+          "tokens": 121,
+          "chars": 323,
+          "ref": {
+            "kind": "kind-148",
+            "messageID": "messageID-149",
+            "partID": "partID-150",
+            "toolName": "toolName-151"
+          }
+        }
+      ]
+    },
+    {
+      "id": "compaction",
+      "tokens": 20015,
+      "count": 1,
+      "items": [
+        {
+          "id": "id-153",
+          "label": "label-154",
+          "tokens": 20015,
+          "chars": 63397,
+          "ref": {
+            "kind": "kind-155",
+            "messageID": "messageID-156"
+          }
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "tokens": 15655,
+      "count": 3,
+      "items": [
+        {
+          "id": "id-158",
+          "label": "label-159",
+          "tokens": 9708,
+          "chars": 38831,
+          "ref": {
+            "kind": "kind-160",
+            "source": "source-161"
+          }
+        },
+        {
+          "id": "id-162",
+          "label": "label-163",
+          "tokens": 3299,
+          "chars": 9741,
+          "ref": {
+            "kind": "kind-164",
+            "messageID": "messageID-165",
+            "partID": "partID-166",
+            "toolName": "toolName-167"
+          }
+        },
+        {
+          "id": "id-168",
+          "label": "label-169",
+          "tokens": 2648,
+          "chars": 6382,
+          "ref": {
+            "kind": "kind-170",
+            "messageID": "messageID-171",
+            "partID": "partID-172",
+            "toolName": "toolName-173"
+          }
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "tokens": 13601,
+      "count": 1,
+      "items": [
+        {
+          "id": "id-175",
+          "label": "label-176",
+          "tokens": 13601,
+          "chars": 32789,
+          "ref": {
+            "kind": "kind-177",
+            "messageID": "messageID-178",
+            "partID": "partID-179",
+            "toolName": "toolName-180"
+          }
+        }
+      ]
+    },
+    {
+      "id": "codemode",
+      "tokens": 6703,
+      "count": 4,
+      "items": [
+        {
+          "id": "id-182",
+          "label": "label-183",
+          "tokens": 3615,
+          "chars": 6643,
+          "ref": {
+            "kind": "kind-184",
+            "messageID": "messageID-185",
+            "partID": "partID-186",
+            "toolName": "toolName-187"
+          },
+          "inTok": 177,
+          "outTok": 3438
+        },
+        {
+          "id": "id-188",
+          "label": "label-189",
+          "tokens": 2000,
+          "chars": 5113,
+          "ref": {
+            "kind": "kind-190",
+            "messageID": "messageID-191",
+            "partID": "partID-192",
+            "toolName": "toolName-193"
+          },
+          "inTok": 59,
+          "outTok": 1941
+        },
+        {
+          "id": "id-194",
+          "label": "label-195",
+          "tokens": 965,
+          "chars": 2217,
+          "ref": {
+            "kind": "kind-196",
+            "messageID": "messageID-197",
+            "partID": "partID-198",
+            "toolName": "toolName-199"
+          },
+          "inTok": 629,
+          "outTok": 336
+        },
+        {
+          "id": "id-200",
+          "label": "label-201",
+          "tokens": 123,
+          "chars": 320,
+          "ref": {
+            "kind": "kind-202",
+            "messageID": "messageID-203",
+            "partID": "partID-204",
+            "toolName": "toolName-205"
+          },
+          "inTok": 45,
+          "outTok": 78
+        }
+      ],
+      "inTok": 910,
+      "outTok": 5793
+    },
+    {
+      "id": "cm_catalog",
+      "tokens": 6337,
+      "count": 3,
+      "items": [
+        {
+          "id": "id-207",
+          "label": "label-208",
+          "tokens": 3781,
+          "chars": 13232,
+          "ref": {
+            "kind": "kind-209"
+          }
+        },
+        {
+          "id": "id-210",
+          "label": "label-211",
+          "tokens": 2320,
+          "chars": 8121,
+          "ref": {
+            "kind": "kind-212",
+            "source": "source-213"
+          }
+        },
+        {
+          "id": "id-214",
+          "label": "label-215",
+          "tokens": 236,
+          "chars": 827,
+          "ref": {
+            "kind": "kind-216",
+            "source": "source-217",
+            "messageID": "messageID-218"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reasoning",
+      "tokens": 4851,
+      "count": 20,
+      "items": [
+        {
+          "id": "id-220",
+          "label": "label-221",
+          "tokens": 582,
+          "chars": 947,
+          "ref": {
+            "kind": "kind-222",
+            "messageID": "messageID-223",
+            "index": 0,
+            "name": "name-224"
+          }
+        },
+        {
+          "id": "id-225",
+          "label": "label-226",
+          "tokens": 580,
+          "chars": 293,
+          "ref": {
+            "kind": "kind-227",
+            "messageID": "messageID-228",
+            "index": 1,
+            "name": "name-229"
+          }
+        },
+        {
+          "id": "id-230",
+          "label": "label-231",
+          "tokens": 370,
+          "chars": 555,
+          "ref": {
+            "kind": "kind-232",
+            "messageID": "messageID-233",
+            "index": 0,
+            "name": "name-234"
+          }
+        },
+        {
+          "id": "id-235",
+          "label": "label-236",
+          "tokens": 355,
+          "chars": 612,
+          "ref": {
+            "kind": "kind-237",
+            "messageID": "messageID-238",
+            "index": 0,
+            "name": "name-239"
+          }
+        },
+        {
+          "id": "id-240",
+          "label": "label-241",
+          "tokens": 327,
+          "chars": 494,
+          "ref": {
+            "kind": "kind-242",
+            "messageID": "messageID-243",
+            "index": 0,
+            "name": "name-244"
+          }
+        },
+        {
+          "id": "id-245",
+          "label": "label-246",
+          "tokens": 313,
+          "chars": 532,
+          "ref": {
+            "kind": "kind-247",
+            "messageID": "messageID-248",
+            "index": 0,
+            "name": "name-249"
+          }
+        },
+        {
+          "id": "id-250",
+          "label": "label-251",
+          "tokens": 312,
+          "chars": 582,
+          "ref": {
+            "kind": "kind-252",
+            "messageID": "messageID-253",
+            "index": 0,
+            "name": "name-254"
+          }
+        },
+        {
+          "id": "id-255",
+          "label": "label-256",
+          "tokens": 259,
+          "chars": 593,
+          "ref": {
+            "kind": "kind-257",
+            "messageID": "messageID-258",
+            "index": 0,
+            "name": "name-259"
+          }
+        },
+        {
+          "id": "id-260",
+          "label": "label-261",
+          "tokens": 250,
+          "chars": 579,
+          "ref": {
+            "kind": "kind-262",
+            "messageID": "messageID-263",
+            "index": 0,
+            "name": "name-264"
+          }
+        },
+        {
+          "id": "id-265",
+          "label": "label-266",
+          "tokens": 222,
+          "chars": 446,
+          "ref": {
+            "kind": "kind-267",
+            "messageID": "messageID-268",
+            "index": 0,
+            "name": "name-269"
+          }
+        },
+        {
+          "id": "id-270",
+          "label": "label-271",
+          "tokens": 203,
+          "chars": 392,
+          "ref": {
+            "kind": "kind-272",
+            "messageID": "messageID-273",
+            "index": 0,
+            "name": "name-274"
+          }
+        },
+        {
+          "id": "id-275",
+          "label": "label-276",
+          "tokens": 200,
+          "chars": 462,
+          "ref": {
+            "kind": "kind-277",
+            "messageID": "messageID-278",
+            "index": 0,
+            "name": "name-279"
+          }
+        },
+        {
+          "id": "id-280",
+          "label": "label-281",
+          "tokens": 171,
+          "chars": 232,
+          "ref": {
+            "kind": "kind-282",
+            "messageID": "messageID-283",
+            "index": 0,
+            "name": "name-284"
+          }
+        },
+        {
+          "id": "id-285",
+          "label": "label-286",
+          "tokens": 168,
+          "chars": 394,
+          "ref": {
+            "kind": "kind-287",
+            "messageID": "messageID-288",
+            "index": 0,
+            "name": "name-289"
+          }
+        },
+        {
+          "id": "id-290",
+          "label": "label-291",
+          "tokens": 138,
+          "chars": 266,
+          "ref": {
+            "kind": "kind-292",
+            "messageID": "messageID-293",
+            "index": 0,
+            "name": "name-294"
+          }
+        },
+        {
+          "id": "id-295",
+          "label": "label-296",
+          "tokens": 93,
+          "chars": 433,
+          "ref": {
+            "kind": "kind-297",
+            "messageID": "messageID-298",
+            "index": 0,
+            "name": "name-299"
+          }
+        },
+        {
+          "id": "id-300",
+          "label": "label-301",
+          "tokens": 91,
+          "chars": 196,
+          "ref": {
+            "kind": "kind-302",
+            "messageID": "messageID-303",
+            "index": 1,
+            "name": "name-304"
+          }
+        },
+        {
+          "id": "id-305",
+          "label": "label-306",
+          "tokens": 83,
+          "chars": 169,
+          "ref": {
+            "kind": "kind-307",
+            "messageID": "messageID-308",
+            "index": 0,
+            "name": "name-309"
+          }
+        },
+        {
+          "id": "id-310",
+          "label": "label-311",
+          "tokens": 77,
+          "chars": 186,
+          "ref": {
+            "kind": "kind-312",
+            "messageID": "messageID-313",
+            "index": 0,
+            "name": "name-314"
+          }
+        },
+        {
+          "id": "id-315",
+          "label": "label-316",
+          "tokens": 57,
+          "chars": 221,
+          "ref": {
+            "kind": "kind-317",
+            "messageID": "messageID-318",
+            "index": 0,
+            "name": "name-319"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "tokens": 3139,
+      "count": 3,
+      "items": [
+        {
+          "id": "id-321",
+          "label": "label-322",
+          "tokens": 1149,
+          "chars": 3002,
+          "ref": {
+            "kind": "kind-323",
+            "messageID": "messageID-324",
+            "partID": "partID-325",
+            "toolName": "toolName-326"
+          }
+        },
+        {
+          "id": "id-327",
+          "label": "label-328",
+          "tokens": 1147,
+          "chars": 2755,
+          "ref": {
+            "kind": "kind-329",
+            "messageID": "messageID-330",
+            "partID": "partID-331",
+            "toolName": "toolName-332"
+          }
+        },
+        {
+          "id": "id-333",
+          "label": "label-334",
+          "tokens": 843,
+          "chars": 2294,
+          "ref": {
+            "kind": "kind-335",
+            "messageID": "messageID-336"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "tokens": 962,
+      "count": 8,
+      "items": [
+        {
+          "id": "id-338",
+          "label": "label-339",
+          "tokens": 610,
+          "chars": 1660,
+          "ref": {
+            "kind": "kind-340",
+            "messageID": "messageID-341",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-342",
+          "label": "label-343",
+          "tokens": 67,
+          "chars": 185,
+          "ref": {
+            "kind": "kind-344",
+            "messageID": "messageID-345",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-346",
+          "label": "label-347",
+          "tokens": 66,
+          "chars": 195,
+          "ref": {
+            "kind": "kind-348",
+            "messageID": "messageID-349",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-350",
+          "label": "label-351",
+          "tokens": 61,
+          "chars": 164,
+          "ref": {
+            "kind": "kind-352",
+            "messageID": "messageID-353",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-354",
+          "label": "label-355",
+          "tokens": 55,
+          "chars": 150,
+          "ref": {
+            "kind": "kind-356",
+            "messageID": "messageID-357",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-358",
+          "label": "label-359",
+          "tokens": 43,
+          "chars": 136,
+          "ref": {
+            "kind": "kind-360",
+            "messageID": "messageID-361",
+            "index": 1
+          }
+        },
+        {
+          "id": "id-362",
+          "label": "label-363",
+          "tokens": 39,
+          "chars": 70,
+          "ref": {
+            "kind": "kind-364",
+            "messageID": "messageID-365",
+            "index": 0
+          }
+        },
+        {
+          "id": "id-366",
+          "label": "label-367",
+          "tokens": 21,
+          "chars": 84,
+          "ref": {
+            "kind": "kind-368",
+            "messageID": "messageID-369"
+          }
+        }
+      ]
+    },
+    {
+      "id": "baseline",
+      "tokens": 597,
+      "count": 5,
+      "items": [
+        {
+          "id": "id-371",
+          "label": "label-372",
+          "tokens": 452,
+          "chars": 1808,
+          "ref": {
+            "kind": "kind-373",
+            "source": "source-374"
+          }
+        },
+        {
+          "id": "id-375",
+          "label": "label-376",
+          "tokens": 73,
+          "chars": 290,
+          "ref": {
+            "kind": "kind-377",
+            "source": "source-378"
+          }
+        },
+        {
+          "id": "id-379",
+          "label": "label-380",
+          "tokens": 45,
+          "chars": 180,
+          "ref": {
+            "kind": "kind-381",
+            "source": "source-382"
+          }
+        },
+        {
+          "id": "id-383",
+          "label": "label-384",
+          "tokens": 20,
+          "chars": 81,
+          "ref": {
+            "kind": "kind-385",
+            "source": "source-386"
+          }
+        },
+        {
+          "id": "id-387",
+          "label": "label-388",
+          "tokens": 7,
+          "chars": 29,
+          "ref": {
+            "kind": "kind-389",
+            "source": "source-390"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agents_global",
+      "tokens": 181,
+      "count": 1,
+      "items": [
+        {
+          "id": "id-392",
+          "label": "label-393",
+          "tokens": 181,
+          "chars": 725,
+          "ref": {
+            "kind": "kind-394",
+            "source": "source-395",
+            "name": "name-396"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "tokens": 159,
+      "count": 1,
+      "items": [
+        {
+          "id": "id-398",
+          "label": "label-399",
+          "tokens": 159,
+          "chars": 636,
+          "ref": {
+            "kind": "kind-400",
+            "source": "source-401"
+          }
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "seq": 964,
+      "messageID": "messageID-402",
+      "prompt": 50452,
+      "input": 2,
+      "output": 101,
+      "reasoning": 228,
+      "cacheRead": 6373,
+      "cacheWrite": 44077,
+      "delta": 50452,
+      "primary": "compaction",
+      "label": "label-403"
+    },
+    {
+      "seq": 974,
+      "messageID": "messageID-404",
+      "prompt": 52764,
+      "input": 2,
+      "output": 196,
+      "reasoning": 0,
+      "cacheRead": 50450,
+      "cacheWrite": 2312,
+      "delta": 2312,
+      "primary": "codemode",
+      "label": "label-405"
+    },
+    {
+      "seq": 982,
+      "messageID": "messageID-406",
+      "prompt": 56379,
+      "input": 2,
+      "output": 60,
+      "reasoning": 219,
+      "cacheRead": 52762,
+      "cacheWrite": 3615,
+      "delta": 3615,
+      "primary": "codemode",
+      "label": "label-407"
+    },
+    {
+      "seq": 992,
+      "messageID": "messageID-408",
+      "prompt": 59937,
+      "input": 2,
+      "output": 96,
+      "reasoning": 147,
+      "cacheRead": 56377,
+      "cacheWrite": 3558,
+      "delta": 3558,
+      "primary": "skills",
+      "label": "label-409"
+    },
+    {
+      "seq": 1002,
+      "messageID": "messageID-410",
+      "prompt": 60703,
+      "input": 2,
+      "output": 103,
+      "reasoning": 273,
+      "cacheRead": 59935,
+      "cacheWrite": 766,
+      "delta": 766,
+      "primary": "shell",
+      "label": "label-411"
+    },
+    {
+      "seq": 1012,
+      "messageID": "messageID-412",
+      "prompt": 61196,
+      "input": 2,
+      "output": 719,
+      "reasoning": 121,
+      "cacheRead": 60701,
+      "cacheWrite": 493,
+      "delta": 493,
+      "primary": "reasoning",
+      "label": "label-413"
+    },
+    {
+      "seq": 1024,
+      "messageID": "messageID-414",
+      "prompt": 62345,
+      "input": 2,
+      "output": 257,
+      "reasoning": 57,
+      "cacheRead": 61194,
+      "cacheWrite": 1149,
+      "delta": 1149,
+      "primary": "codemode",
+      "label": "label-415"
+    },
+    {
+      "seq": 1040,
+      "messageID": "messageID-416",
+      "prompt": 68321,
+      "input": 2,
+      "output": 208,
+      "reasoning": 186,
+      "cacheRead": 62343,
+      "cacheWrite": 5976,
+      "delta": 5976,
+      "primary": "shell",
+      "label": "label-417"
+    },
+    {
+      "seq": 1052,
+      "messageID": "messageID-418",
+      "prompt": 74666,
+      "input": 2,
+      "output": 170,
+      "reasoning": 254,
+      "cacheRead": 68319,
+      "cacheWrite": 6345,
+      "delta": 6345,
+      "primary": "shell",
+      "label": "label-419"
+    },
+    {
+      "seq": 1062,
+      "messageID": "messageID-420",
+      "prompt": 82535,
+      "input": 2,
+      "output": 199,
+      "reasoning": 194,
+      "cacheRead": 74664,
+      "cacheWrite": 7869,
+      "delta": 7869,
+      "primary": "shell",
+      "label": "label-421"
+    },
+    {
+      "seq": 1072,
+      "messageID": "messageID-422",
+      "prompt": 83352,
+      "input": 2,
+      "output": 13690,
+      "reasoning": 140,
+      "cacheRead": 82533,
+      "cacheWrite": 817,
+      "delta": 817,
+      "primary": "shell",
+      "label": "label-423"
+    },
+    {
+      "seq": 1084,
+      "messageID": "messageID-424",
+      "prompt": 97223,
+      "input": 2,
+      "output": 164,
+      "reasoning": 241,
+      "cacheRead": 83350,
+      "cacheWrite": 13871,
+      "delta": 13871,
+      "primary": "files",
+      "label": "label-425"
+    },
+    {
+      "seq": 1094,
+      "messageID": "messageID-426",
+      "prompt": 97657,
+      "input": 2,
+      "output": 968,
+      "reasoning": 0,
+      "cacheRead": 97221,
+      "cacheWrite": 434,
+      "delta": 434,
+      "primary": "reasoning",
+      "label": "label-427"
+    },
+    {
+      "seq": 1102,
+      "messageID": "messageID-428",
+      "prompt": 98804,
+      "input": 2,
+      "output": 629,
+      "reasoning": 94,
+      "cacheRead": 97655,
+      "cacheWrite": 1147,
+      "delta": 1147,
+      "primary": "agents",
+      "label": "label-429"
+    },
+    {
+      "seq": 1116,
+      "messageID": "messageID-430",
+      "prompt": 100395,
+      "input": 4,
+      "output": 139,
+      "reasoning": 110,
+      "cacheRead": 98802,
+      "cacheWrite": 1589,
+      "delta": 1591,
+      "primary": "agents",
+      "label": "label-431"
+    },
+    {
+      "seq": 1126,
+      "messageID": "messageID-432",
+      "prompt": 101148,
+      "input": 2,
+      "output": 383,
+      "reasoning": 38,
+      "cacheRead": 100391,
+      "cacheWrite": 755,
+      "delta": 753,
+      "primary": "shell",
+      "label": "label-433"
+    },
+    {
+      "seq": 1142,
+      "messageID": "messageID-434",
+      "prompt": 110678,
+      "input": 2,
+      "output": 1265,
+      "reasoning": 867,
+      "cacheRead": 101146,
+      "cacheWrite": 9530,
+      "delta": 9530,
+      "primary": "shell",
+      "label": "label-435"
+    },
+    {
+      "seq": 1154,
+      "messageID": "messageID-436",
+      "prompt": 112989,
+      "input": 2,
+      "output": 183,
+      "reasoning": 177,
+      "cacheRead": 110676,
+      "cacheWrite": 2311,
+      "delta": 2311,
+      "primary": "reasoning",
+      "label": "label-437"
+    },
+    {
+      "seq": 1166,
+      "messageID": "messageID-438",
+      "prompt": 113938,
+      "input": 2,
+      "output": 216,
+      "reasoning": 62,
+      "cacheRead": 112987,
+      "cacheWrite": 949,
+      "delta": 949,
+      "primary": "shell",
+      "label": "label-439"
+    },
+    {
+      "seq": 1176,
+      "messageID": "messageID-440",
+      "prompt": 114652,
+      "input": 2,
+      "output": 198,
+      "reasoning": 0,
+      "cacheRead": 113936,
+      "cacheWrite": 714,
+      "delta": 714,
+      "primary": "shell",
+      "label": "label-441"
+    },
+    {
+      "seq": 1184,
+      "messageID": "messageID-442",
+      "prompt": 114931,
+      "input": 2,
+      "output": 349,
+      "reasoning": 100,
+      "cacheRead": 114650,
+      "cacheWrite": 279,
+      "delta": 279,
+      "primary": "shell",
+      "label": "label-443"
+    },
+    {
+      "seq": 1194,
+      "messageID": "messageID-444",
+      "prompt": 115827,
+      "input": 2,
+      "output": 181,
+      "reasoning": 0,
+      "cacheRead": 114929,
+      "cacheWrite": 896,
+      "delta": 896,
+      "primary": "shell",
+      "label": "label-445"
+    },
+    {
+      "seq": 1204,
+      "messageID": "messageID-446",
+      "prompt": 116063,
+      "input": 2,
+      "output": 188,
+      "reasoning": 0,
+      "cacheRead": 115825,
+      "cacheWrite": 236,
+      "delta": 236,
+      "primary": "shell",
+      "label": "label-447"
+    },
+    {
+      "seq": 1212,
+      "messageID": "messageID-448",
+      "prompt": 116266,
+      "input": 2,
+      "output": 200,
+      "reasoning": 0,
+      "cacheRead": 116061,
+      "cacheWrite": 203,
+      "delta": 203,
+      "primary": "shell",
+      "label": "label-449"
+    },
+    {
+      "seq": 1220,
+      "messageID": "messageID-450",
+      "prompt": 117047,
+      "input": 2,
+      "output": 172,
+      "reasoning": 0,
+      "cacheRead": 116264,
+      "cacheWrite": 781,
+      "delta": 781,
+      "primary": "shell",
+      "label": "label-451"
+    },
+    {
+      "seq": 1228,
+      "messageID": "messageID-452",
+      "prompt": 117244,
+      "input": 2,
+      "output": 157,
+      "reasoning": 0,
+      "cacheRead": 117045,
+      "cacheWrite": 197,
+      "delta": 197,
+      "primary": "shell",
+      "label": "label-453"
+    }
+  ]
+}

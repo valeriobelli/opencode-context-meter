@@ -1,23 +1,19 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
-import { createSignal, For, Show } from 'solid-js'
+import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
 import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice.ts'
-import { ContextMeter } from '../server/rpc.ts'
-import type { RequestSnapshot } from '../core/request.ts'
 import {
-  DIALOG_TITLE,
-  REPORT_TABS,
   footerLabel,
-  loadReport,
-  meter,
+  footerState,
   pressureFeedback,
   resolveUsage,
   type ModelRefLike,
-  type ReportPages,
-} from '../core/view.ts'
+} from '../core/footer.ts'
+import { parseUsage, triggerFields, type ModelRef } from '../core/usage.ts'
+import { DIALOG_TITLE, showUsageDialog } from './dialog.tsx'
+import { createUsageStore } from './usage-store.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
-type Location = NonNullable<TuiContext['location']>
 
 function currentSessionID(context: TuiContext): string | undefined {
   const route = context.ui.router.current()
@@ -43,179 +39,14 @@ function usageFor(context: TuiContext, sessionID: string | undefined) {
   )
 }
 
-function renderFooterStatus(
-  context: TuiContext,
-  sessionID: string | undefined,
-  config: CompactionConfig | undefined,
-) {
-  try {
-    const activeID = sessionID ?? currentSessionID(context)
-    const { report, pressure } = meter(usageFor(context, activeID), config)
-    const feedback = pressureFeedback[pressure.status]
-    const color = feedback ? context.theme.text.feedback[feedback].base : context.theme.text.muted
-
-    return <text fg={color}>{footerLabel(report, pressure)}</text>
-  } catch {
-    return <text fg={context.theme.text.muted}>ctx --</text>
-  }
-}
-
-function showReport(context: TuiContext, messages: ReportPages) {
-  const { dialog } = context.ui
-
-  function ReportDialog() {
-    const [selected, setSelected] = createSignal(0)
-    const page = () => messages[REPORT_TABS[selected()]!]
-    let scrollbox: { scrollTo(position: number): void } | undefined
-
-    return (
-      <box padding={1} paddingLeft={2} paddingRight={2} gap={1}>
-        <text fg={context.theme.text.base}>
-          <b>{DIALOG_TITLE}</b>
-        </text>
-        <box flexDirection="row" gap={2}>
-          <For each={REPORT_TABS}>
-            {(tab, index) => (
-              <box>
-                <text
-                  fg={index() === selected() ? context.theme.text.base : context.theme.text.muted}
-                >
-                  {tab}
-                </text>
-                <text fg={context.theme.text.action.primary.base}>
-                  {index() === selected() ? '─'.repeat(tab.length) : ' '.repeat(tab.length)}
-                </text>
-              </box>
-            )}
-          </For>
-        </box>
-        <scrollbox
-          ref={(element) => {
-            scrollbox = element
-          }}
-          focused
-          maxHeight={Math.max(3, context.renderer.height - 10)}
-          onKeyDown={(event) => {
-            if (event.name === 'left' || event.name === 'right') {
-              setSelected(
-                (current) =>
-                  (current + (event.name === 'right' ? 1 : REPORT_TABS.length - 1)) %
-                  REPORT_TABS.length,
-              )
-              scrollbox?.scrollTo(0)
-              event.preventDefault()
-              event.stopPropagation()
-            }
-          }}
-        >
-          <box gap={1} width="100%">
-            <Show when={page().summary}>
-              <text fg={context.theme.text.muted} wrapMode="word">
-                {page().summary}
-              </text>
-            </Show>
-            <For each={page().categories}>
-              {(category) => (
-                <box width="100%">
-                  <box flexDirection="row" width="100%" gap={2}>
-                    <text fg={context.theme.text.base} flexGrow={1} flexShrink={1} wrapMode="word">
-                      <b>{category.name}</b>
-                    </text>
-                    <text fg={context.theme.text.base} flexShrink={0}>
-                      <b>{category.value}</b>
-                    </text>
-                  </box>
-                  <For each={category.items}>
-                    {(item) => (
-                      <box flexDirection="row" width="100%" paddingLeft={2} gap={2}>
-                        <text
-                          fg={context.theme.text.base}
-                          flexGrow={1}
-                          flexShrink={1}
-                          wrapMode="word"
-                        >
-                          {item.name}
-                        </text>
-                        <text fg={context.theme.text.base} flexShrink={0}>
-                          {item.value}
-                        </text>
-                      </box>
-                    )}
-                  </For>
-                </box>
-              )}
-            </For>
-            <For each={page().notes}>
-              {(note) => (
-                <text fg={context.theme.text.muted} wrapMode="word">
-                  {note}
-                </text>
-              )}
-            </For>
-          </box>
-        </scrollbox>
-        <text fg={context.theme.text.muted}>←/→ tabs · ↑/↓ scroll · Esc close</text>
-      </box>
-    )
+function toModelRef(model: ModelRefLike | undefined): ModelRef | undefined {
+  if (!model) {
+    return undefined
   }
 
-  dialog.show(() => <ReportDialog />)
-  dialog.set({ size: 'large', centered: true })
-}
+  const id = model.modelID ?? model.id
 
-async function openContextReport(context: TuiContext, location: Location) {
-  try {
-    const sessionID = currentSessionID(context)
-
-    if (!sessionID) {
-      await context.ui.dialog.alert({
-        title: DIALOG_TITLE,
-        message: 'Open a session first, then run /context.',
-      })
-
-      return
-    }
-
-    await Promise.allSettled([
-      context.data.session.sync(sessionID),
-      context.data.session.message.sync(sessionID),
-      context.data.location.model.sync(location),
-    ])
-
-    const sessionLocation = locationFor(context, sessionID, location)
-    const pages = await loadReport({
-      readServerMessages: () => context.client.session.context({ sessionID }),
-      cachedMessages: () => context.data.session.message.list(sessionID),
-      models: () => context.data.location.model.list(sessionLocation),
-      fallbackModel: () => fallbackModel(context, sessionID),
-      readConfig: () => context.client.config.get({ location: sessionLocation }),
-      readSnapshot: () =>
-        context.client
-          .rpc(ContextMeter)
-          .composition(
-            { sessionID },
-            { location: sessionLocation },
-          ) as Promise<RequestSnapshot | null>,
-      status: () => context.data.session.status(sessionID),
-    })
-
-    if (pages === null) {
-      await context.ui.dialog.alert({
-        title: DIALOG_TITLE,
-        message: 'The session changed while loading. Run /context again for an updated report.',
-      })
-
-      return
-    }
-
-    showReport(context, pages)
-  } catch {
-    context.ui.toast.show({
-      title: 'Context meter',
-      message: 'Unable to read context usage for this session.',
-      variant: 'warning',
-    })
-  }
+  return id === undefined ? undefined : { id, providerID: model.providerID }
 }
 
 function locationFor(
@@ -234,12 +65,10 @@ export default Plugin.define({
     const pending = new Set<string>()
     let generation = 0
 
-    const configFor = (sessionID: string | undefined) => {
-      const current = locationFor(context, sessionID, location)
+    const loadConfig = (current: typeof location) => {
       const key = current.directory
-      const cached = configs()
 
-      if (!(key in cached) && !pending.has(key)) {
+      if (!(key in configs()) && !pending.has(key)) {
         pending.add(key)
         const started = generation
 
@@ -248,52 +77,143 @@ export default Plugin.define({
           .then(effectiveCompactionConfig)
           .catch(() => undefined)
           .then((config) => {
-            pending.delete(key)
-
             if (generation === started) {
+              pending.delete(key)
               setConfigs((previous) => ({ ...previous, [key]: config }))
             }
           })
       }
-
-      return cached[key]
     }
 
-    const stopConfig = context.data.on('config.updated', () => {
-      generation += 1
-      pending.clear()
-      setConfigs({})
+    const store = createUsageStore({
+      fetch: (sessionID, topItems) =>
+        context.client.experimental.session.contextUsage({ sessionID, topItems }),
+      subscribe(listener) {
+        const sessionEvents = [
+          'session.step.ended',
+          'session.compaction.ended',
+          'session.revert.committed',
+          'session.model.selected',
+        ] as const
+        const stops = sessionEvents.map((name) =>
+          context.data.on(name, (event) =>
+            listener({ type: event.type, sessionID: event.data.sessionID }),
+          ),
+        )
+
+        stops.push(
+          context.data.on('config.updated', (event) => {
+            batch(() => {
+              generation += 1
+              pending.clear()
+              setConfigs({})
+              listener({ type: event.type })
+            })
+          }),
+        )
+
+        return () => stops.forEach((stop) => stop())
+      },
+      scheduler: {
+        set: (callback, ms) => setTimeout(callback, ms),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+      triggerFields,
+      parse: parseUsage,
     })
+    const [version, setVersion] = createSignal(0)
+    const stopStore = store.subscribe(() => setVersion((previous) => previous + 1))
 
     void context.data.location.model.sync(location).catch(() => {})
 
     const stopSlot = context.ui.slot({
       append: 'prompt.footer.status',
-      render: (input) =>
-        renderFooterStatus(
-          context,
-          input.sessionID,
-          configFor(input.sessionID ?? currentSessionID(context)),
-        ),
+      render: (input) => {
+        const id = createMemo(() => input.sessionID ?? currentSessionID(context))
+        const configLocation = createMemo(() => locationFor(context, id(), location))
+
+        createEffect(
+          on(id, (sessionID) => {
+            if (sessionID) {
+              onCleanup(store.watchFooter(sessionID))
+            }
+          }),
+        )
+        createEffect(() => loadConfig(configLocation()))
+
+        const status = createMemo(() => {
+          version()
+
+          try {
+            const sessionID = id()
+            const local = usageFor(context, sessionID)
+            const config = configs()[configLocation().directory]
+            const server = sessionID
+              ? store.footerView(sessionID, toModelRef(local.assistantModel))
+              : undefined
+            const state = footerState(local, config, server)
+            const feedback = pressureFeedback[state.pressure.status]
+            const color = feedback
+              ? context.theme.text.feedback[feedback].base
+              : context.theme.text.muted
+
+            return { label: footerLabel(state, state.pressure), color }
+          } catch {
+            return { label: 'ctx --', color: context.theme.text.muted }
+          }
+        })
+
+        return <text fg={status().color}>{status().label}</text>
+      },
     })
+
+    let closeUsageDialog: (() => void) | undefined
+
+    function openUsageDialog() {
+      const sessionID = currentSessionID(context)
+
+      if (!sessionID) {
+        return context.ui.dialog.alert({
+          title: DIALOG_TITLE,
+          message: 'Open a session first, then run /context.',
+        })
+      }
+
+      closeUsageDialog = showUsageDialog({
+        context,
+        store,
+        sessionID,
+        version,
+        modelLabel: () => usageFor(context, sessionID).modelLabel,
+        loadConfig() {
+          const current = locationFor(context, sessionID, location)
+
+          loadConfig(current)
+
+          return configs()[current.directory]
+        },
+      })
+    }
 
     context.keymap.layer(() => ({
       mode: 'global',
       commands: [
         {
           id: 'context-meter.show',
-          title: 'Show estimated context composition',
+          title: 'Show context usage',
           group: 'Context',
           palette: true,
           slash: { name: 'context' },
-          run: () => openContextReport(context, location),
+          run: openUsageDialog,
         },
       ],
     }))
 
     return () => {
       generation += 1
-      stopConfig()
+      stopStore()
+      store.dispose()
+      closeUsageDialog?.()
       stopSlot()
     }
   },

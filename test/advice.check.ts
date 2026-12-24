@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  compactionPressure,
-  compactionBenefit,
-  effectiveCompactionConfig,
-} from '../src/core/advice'
+import { compactionPressure, effectiveCompactionConfig } from '../src/core/advice'
 
 await test('merges compaction config entries in OpenCode order', () => {
   assert.deepEqual(
@@ -195,88 +191,4 @@ await test('uses the existing unrounded pressure bands with a valid threshold', 
   assert.equal(status(80_000), 'warning')
   assert.equal(status(94_999), 'warning')
   assert.equal(status(95_000), 'urgent')
-})
-
-const composition = {
-  promptTokens: 100,
-  systemTokens: 30,
-  definitionTokens: 21,
-  conversationTokens: 20,
-  toolTokens: 20,
-  fresh: true,
-}
-
-await test('fixed context above half takes precedence and suggests reducing it', () => {
-  assert.deepEqual(
-    compactionBenefit({ ...composition, conversationTokens: 80, pressure: 'urgent' }),
-    {
-      kind: 'fixed',
-      reason:
-        'Fixed system instructions and tool definitions exceed half of the prompt; compaction may free little.',
-      suggestion: 'Consider reducing fixed context.',
-    },
-  )
-})
-
-await test('history above half can shrink, suggesting compaction only under pressure', () => {
-  const input = {
-    ...composition,
-    systemTokens: 10,
-    definitionTokens: 10,
-    conversationTokens: 30,
-    toolTokens: 21,
-  }
-
-  assert.deepEqual(compactionBenefit({ ...input, pressure: 'warning' }), {
-    kind: 'history',
-    reason: 'Conversation and tool outputs exceed half of the prompt; history may shrink.',
-    suggestion: 'Consider compaction.',
-  })
-
-  assert.equal(
-    compactionBenefit({ ...input, pressure: 'urgent' }).suggestion,
-    'Consider compaction.',
-  )
-  assert.equal(compactionBenefit({ ...input, pressure: 'low' }).suggestion, undefined)
-  assert.equal(compactionBenefit({ ...input, pressure: 'unknown' }).suggestion, undefined)
-  assert.equal(compactionBenefit({ ...input, pressure: 'disabled' }).suggestion, undefined)
-})
-
-await test('benefit is unknown for exactly half, stale snapshots and incomplete or invalid counts', () => {
-  assert.equal(
-    compactionBenefit({
-      ...composition,
-      systemTokens: 30,
-      definitionTokens: 20,
-      conversationTokens: 30,
-      toolTokens: 20,
-      pressure: 'warning',
-    }).kind,
-    'unknown',
-  )
-
-  assert.equal(
-    compactionBenefit({ ...composition, fresh: false, pressure: 'urgent' }).kind,
-    'unknown',
-  )
-
-  assert.equal(
-    compactionBenefit({ ...composition, promptTokens: 0, pressure: 'urgent' }).kind,
-    'unknown',
-  )
-
-  assert.equal(
-    compactionBenefit({ ...composition, systemTokens: undefined, pressure: 'urgent' }).kind,
-    'unknown',
-  )
-
-  assert.equal(
-    compactionBenefit({ ...composition, toolTokens: NaN, pressure: 'urgent' }).kind,
-    'unknown',
-  )
-
-  assert.equal(
-    compactionBenefit({ ...composition, definitionTokens: -1, pressure: 'urgent' }).kind,
-    'unknown',
-  )
 })

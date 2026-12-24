@@ -1,23 +1,16 @@
 // @jsxImportSource @opentui/solid
 import { Plugin, usePlugin } from '@opencode/plugin/tui'
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal } from 'solid-js'
 import { effectiveCompactionConfig, type CompactionConfig } from '../core/advice'
-import { ContextMeter } from '../server/rpc'
-import type { RequestSnapshot } from '../core/request'
 import {
-  DIALOG_TITLE,
-  REPORT_TABS,
   footerLabel,
-  loadReport,
-  meter,
+  footerState,
   pressureFeedback,
   resolveUsage,
   type ModelRefLike,
-  type ReportPages,
-} from '../core/view'
+} from '../core/footer'
 
 type TuiContext = ReturnType<typeof usePlugin>
-type Location = NonNullable<TuiContext['location']>
 
 function currentSessionID(context: TuiContext): string | undefined {
   const route = context.ui.router.current()
@@ -50,171 +43,13 @@ function renderFooterStatus(
 ) {
   try {
     const activeID = sessionID ?? currentSessionID(context)
-    const { report, pressure } = meter(usageFor(context, activeID), config)
-    const feedback = pressureFeedback[pressure.status]
+    const state = footerState(usageFor(context, activeID), config)
+    const feedback = pressureFeedback[state.pressure.status]
     const color = feedback ? context.theme.text.feedback[feedback].base : context.theme.text.muted
 
-    return <text fg={color}>{footerLabel(report, pressure)}</text>
+    return <text fg={color}>{footerLabel(state, state.pressure)}</text>
   } catch {
     return <text fg={context.theme.text.muted}>ctx --</text>
-  }
-}
-
-function showReport(context: TuiContext, messages: ReportPages) {
-  const { dialog } = context.ui
-
-  function ReportDialog() {
-    const [selected, setSelected] = createSignal(0)
-    const page = () => messages[REPORT_TABS[selected()]!]
-    let scrollbox: { scrollTo(position: number): void } | undefined
-
-    return (
-      <box padding={1} paddingLeft={2} paddingRight={2} gap={1}>
-        <text fg={context.theme.text.base}>
-          <b>{DIALOG_TITLE}</b>
-        </text>
-        <box flexDirection="row" gap={2}>
-          <For each={REPORT_TABS}>
-            {(tab, index) => (
-              <box>
-                <text
-                  fg={index() === selected() ? context.theme.text.base : context.theme.text.muted}
-                >
-                  {tab}
-                </text>
-                <text fg={context.theme.text.action.primary.base}>
-                  {index() === selected() ? '─'.repeat(tab.length) : ' '.repeat(tab.length)}
-                </text>
-              </box>
-            )}
-          </For>
-        </box>
-        <scrollbox
-          ref={(element) => {
-            scrollbox = element
-          }}
-          focused
-          maxHeight={Math.max(3, context.renderer.height - 10)}
-          onKeyDown={(event) => {
-            if (event.name === 'left' || event.name === 'right') {
-              setSelected(
-                (current) =>
-                  (current + (event.name === 'right' ? 1 : REPORT_TABS.length - 1)) %
-                  REPORT_TABS.length,
-              )
-              scrollbox?.scrollTo(0)
-              event.preventDefault()
-              event.stopPropagation()
-            }
-          }}
-        >
-          <box gap={1} width="100%">
-            <Show when={page().summary}>
-              <text fg={context.theme.text.muted} wrapMode="word">
-                {page().summary}
-              </text>
-            </Show>
-            <For each={page().categories}>
-              {(category) => (
-                <box width="100%">
-                  <box flexDirection="row" width="100%" gap={2}>
-                    <text fg={context.theme.text.base} flexGrow={1} flexShrink={1} wrapMode="word">
-                      <b>{category.name}</b>
-                    </text>
-                    <text fg={context.theme.text.base} flexShrink={0}>
-                      <b>{category.value}</b>
-                    </text>
-                  </box>
-                  <For each={category.items}>
-                    {(item) => (
-                      <box flexDirection="row" width="100%" paddingLeft={2} gap={2}>
-                        <text
-                          fg={context.theme.text.base}
-                          flexGrow={1}
-                          flexShrink={1}
-                          wrapMode="word"
-                        >
-                          {item.name}
-                        </text>
-                        <text fg={context.theme.text.base} flexShrink={0}>
-                          {item.value}
-                        </text>
-                      </box>
-                    )}
-                  </For>
-                </box>
-              )}
-            </For>
-            <For each={page().notes}>
-              {(note) => (
-                <text fg={context.theme.text.muted} wrapMode="word">
-                  {note}
-                </text>
-              )}
-            </For>
-          </box>
-        </scrollbox>
-        <text fg={context.theme.text.muted}>←/→ tabs · ↑/↓ scroll · Esc close</text>
-      </box>
-    )
-  }
-
-  dialog.show(() => <ReportDialog />)
-  dialog.set({ size: 'large', centered: true })
-}
-
-async function openContextReport(context: TuiContext, location: Location) {
-  try {
-    const sessionID = currentSessionID(context)
-
-    if (!sessionID) {
-      await context.ui.dialog.alert({
-        title: DIALOG_TITLE,
-        message: 'Open a session first, then run /context.',
-      })
-
-      return
-    }
-
-    await Promise.allSettled([
-      context.data.session.sync(sessionID),
-      context.data.session.message.sync(sessionID),
-      context.data.location.model.sync(location),
-    ])
-
-    const sessionLocation = locationFor(context, sessionID, location)
-    const pages = await loadReport({
-      readServerMessages: () => context.client.session.context({ sessionID }),
-      cachedMessages: () => context.data.session.message.list(sessionID),
-      models: () => context.data.location.model.list(sessionLocation),
-      fallbackModel: () => fallbackModel(context, sessionID),
-      readConfig: () => context.client.config.get({ location: sessionLocation }),
-      readSnapshot: () =>
-        context.client
-          .rpc(ContextMeter)
-          .composition(
-            { sessionID },
-            { location: sessionLocation },
-          ) as Promise<RequestSnapshot | null>,
-      status: () => context.data.session.status(sessionID),
-    })
-
-    if (pages === null) {
-      await context.ui.dialog.alert({
-        title: DIALOG_TITLE,
-        message: 'The session changed while loading. Run /context again for an updated report.',
-      })
-
-      return
-    }
-
-    showReport(context, pages)
-  } catch {
-    context.ui.toast.show({
-      title: 'Context meter',
-      message: 'Unable to read context usage for this session.',
-      variant: 'warning',
-    })
   }
 }
 
@@ -282,11 +117,15 @@ export default Plugin.define({
       commands: [
         {
           id: 'context-meter.show',
-          title: 'Show estimated context composition',
+          title: 'Show context usage',
           group: 'Context',
           palette: true,
           slash: { name: 'context' },
-          run: () => openContextReport(context, location),
+          run: () =>
+            context.ui.dialog.alert({
+              title: 'Context usage',
+              message: 'The context view is being rebuilt in this version.',
+            }),
         },
       ],
     }))

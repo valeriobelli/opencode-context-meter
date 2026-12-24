@@ -2,11 +2,6 @@
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   // OpenCode resolves a locally checked-out plugin directory through package.json
   // exports or root tui entrypoints. Declaring tui.ts as an entry keeps dead-code
-  // analysis honest alongside package.json exports. src/gui/init.ts is the entry
-  // that src/plugin.toml (the ./gui-experimental export) names for OpenCode Desktop.
-  "entry": ["tui.ts", "src/gui/init.ts", "test/resolve.ts"],
-  // OpenCode Desktop provides this module to GUI plugins at runtime.
-  "ignoreDependencies": ["@opencode/ui"],
-  // Keep existing static CRAP findings from blocking the initial import.
-  "audit": { "healthBaseline": ".fallow-health.json" },
+  // analysis honest alongside package.json exports.
+  "entry": ["tui.ts", "test/resolve.ts"],
 }

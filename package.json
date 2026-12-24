@@ -2,12 +2,10 @@
   "$schema": "https://json.schemastore.org/package.json",
   "name": "opencode-context-meter",
   "version": "0.3.0",
-  "description": "OpenCode plugin that shows context window usage and an estimated category breakdown via /context, in the TUI and OpenCode Desktop",
+  "description": "OpenCode plugin that shows context window usage in the TUI footer and a detailed /context view",
   "keywords": [
     "context",
     "context-window",
-    "desktop",
-    "gui",
     "meter",
     "opencode",
     "opencode-plugin",
@@ -27,6 +25,7 @@
   },
   "files": [
     "src",
+    "tui.ts",
     "tsconfig.json",
     "README.md",
     "LICENSE"
@@ -34,10 +33,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/server/index.ts",
     "./tui": "./src/tui/index.tsx",
-    "./gui-experimental": "./src/plugin.toml",
-    "./rpc": "./src/server/rpc.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -46,14 +42,14 @@
   "scripts": {
     "changeset": "changeset",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run fallow",
-    "fallow": "fallow --health-baseline .fallow-health.json --baseline-mode identity",
+    "fallow": "fallow",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "prepare": "lefthook install",
     "test": "node --import ./test/resolve.ts --test test/*.check.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/gui",
-    "version-packages": "changeset version && node scripts/sync-plugin-version.ts"
+    "typecheck": "tsc --noEmit",
+    "version-packages": "changeset version"
   },
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",

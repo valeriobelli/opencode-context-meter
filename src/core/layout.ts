@@ -407,6 +407,25 @@ export function buildChart(usage: ServerUsage, mode: ChartMode, width: number): 
   }
 }
 
+/**
+ * The caption under the chart: the first label, the peak and the last label. It spans the drawn
+ * chart, widened to fit all three labels within `available` columns, and the peak slides left of
+ * centre when the last label would not fit otherwise.
+ */
+export function chartCaption(
+  chart: Pick<Chart, 'columns' | 'cellWidth' | 'left' | 'peak' | 'right'>,
+  available: number,
+): string {
+  const { left, peak, right } = chart
+  const minimum = left.length + peak.length + right.length + 2
+  const width = Math.min(available, Math.max(chart.columns.length * chart.cellWidth, minimum))
+  const center = Math.floor((width - peak.length) / 2)
+  const start = Math.max(left.length + 1, Math.min(center, width - right.length - peak.length - 1))
+  const end = Math.max(width - right.length, start + peak.length + 1)
+
+  return left.padEnd(start) + peak.padEnd(end - start) + right
+}
+
 function nearestKey(
   previous: readonly string[],
   next: ReadonlySet<string>,

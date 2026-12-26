@@ -10,6 +10,7 @@ import {
   buildChart,
   buildHeader,
   buildRows,
+  chartCaption,
   paletteIndex,
   remapCursor,
   type ChartMode,
@@ -180,18 +181,6 @@ function StackedBar(props: { theme: Theme; bar: Bar }) {
   )
 }
 
-function chartCaption(chart: ReturnType<typeof buildChart>, width: number) {
-  const center = Math.floor((width - chart.peak.length) / 2)
-  const end = width - chart.right.length
-  const peak = Math.max(center, chart.left.length + 1)
-
-  return (
-    chart.left.padEnd(peak) +
-    chart.peak.padEnd(Math.max(end - peak, chart.peak.length + 1)) +
-    chart.right
-  )
-}
-
 function appendRun(runs: PaintRun[], run: PaintRun) {
   const previous = runs.at(-1)
 
@@ -232,9 +221,14 @@ function chartRuns(theme: Theme, chart: ReturnType<typeof buildChart>, row: numb
   return runs
 }
 
-function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode: ChartMode }) {
+function Chart(props: {
+  theme: Theme
+  chart: ReturnType<typeof buildChart>
+  mode: ChartMode
+  width: number
+}) {
   const { theme } = props
-  const drawnWidth = () => props.chart.columns.length * props.chart.cellWidth
+  const caption = () => chartCaption(props.chart, props.width)
 
   return (
     <box>
@@ -256,8 +250,13 @@ function Chart(props: { theme: Theme; chart: ReturnType<typeof buildChart>; mode
         <Index each={[2, 1, 0]}>
           {(row) => <PaintLine runs={chartRuns(theme, props.chart, row())} />}
         </Index>
-        <text fg={theme.text.muted} width={drawnWidth()} wrapMode="none" truncate>
-          {chartCaption(props.chart, drawnWidth())}
+        <text
+          fg={theme.text.muted}
+          width={Math.min(props.width, caption().length)}
+          wrapMode="none"
+          truncate
+        >
+          {caption()}
         </text>
       </Show>
     </box>
@@ -701,7 +700,7 @@ function UsageDialog(props: DialogProps) {
                 <>
                   <UsageHeader theme={theme} header={header()} status={status()} />
                   <Show when={bar()}>{(value) => <StackedBar theme={theme} bar={value()} />}</Show>
-                  <Chart theme={theme} chart={chart()} mode={mode()} />
+                  <Chart theme={theme} chart={chart()} mode={mode()} width={width()} />
                   <BucketGroups
                     theme={theme}
                     rows={rows()!}

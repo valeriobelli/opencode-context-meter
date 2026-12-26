@@ -5,6 +5,7 @@ import {
   buildChart,
   buildHeader,
   buildRows,
+  chartCaption,
   paletteIndex,
   remapCursor,
   type ChartMode,
@@ -388,4 +389,15 @@ await test('preserves the cursor by ID and moves it to the nearest surviving row
   assert.equal(remapCursor(['a', 'b', 'c'], ['new'], 'b'), 'new')
   assert.equal(remapCursor([], ['a'], undefined), 'a')
   assert.equal(remapCursor(['a'], [], 'a'), undefined)
+})
+
+await test('lays the chart caption out within the dialog width, not the drawn chart width', () => {
+  const labels = { left: '#1 · 100', peak: 'peak +10', right: '#19 · 100.0k' }
+  const column = { level: 1, color: { kind: 'muted' } as const, negative: false }
+  const narrow = { columns: Array.from({ length: 19 }, () => column), cellWidth: 1, ...labels }
+  const wide = { columns: Array.from({ length: 4 }, () => column), cellWidth: 20, ...labels }
+
+  assert.equal(chartCaption(narrow, 37), '#1 · 100 peak +10 #19 · 100.0k')
+  assert.equal(chartCaption(wide, 80).length, 80)
+  assert.equal(chartCaption(wide, 80).indexOf('peak +10'), 36)
 })

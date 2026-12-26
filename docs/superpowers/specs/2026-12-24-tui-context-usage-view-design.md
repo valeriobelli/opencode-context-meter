@@ -66,7 +66,7 @@ Core modules import no packages and no `node:` modules (the existing oxlint rule
 - `src/server/` (`index.ts`, `rpc.ts`): the context hook and snapshot RPC are no longer needed.
 - `src/core/request.ts`, `src/core/snapshot.ts`
 - `src/core/view.ts`, `src/core/report.ts` and `src/core/estimate.ts` are deleted. What is still needed moves:
-  - to `footer.ts`, from estimate.ts: `findAssistantUsage`, `promptTokensFromUsage`, and the types `PromptTokens`, `MessageLike`, `AssistantPartLike`, `ToolContentLike`, `FileAttachmentLike` (needed by `ViewMessage`)
+  - to `footer.ts`, from estimate.ts: `findAssistantUsage`, `promptTokensFromUsage`, and the type `PromptTokens` (`ViewMessage` keeps only the fields the footer reads)
   - to `footer.ts`, from view.ts: `resolveUsage` with `describeModel`, `modelLabelFor` and `matchesModelRef`, the types `ModelRefLike`, `ModelInfoLike`, `ViewMessage`, and the `Usage` type **renamed to `LocalUsage`**, `pressureFeedback`, `footerLabel` and its `bar` helper
   - to `footer.ts`, from report.ts: `formatTokens`. It is exported only from milestone 3, when `layout.ts` first imports it (an unused export fails fallow).
   - to `distribute.ts`, from estimate.ts: `distribute`, with a new `test/distribute.check.ts` (it had no tests; without them fallow flags it).

@@ -14,44 +14,6 @@ interface PromptTokens {
   }
 }
 
-interface FileAttachmentLike {
-  readonly data?: string
-  readonly mime?: string
-}
-
-interface ToolContentLike {
-  readonly type: string
-  readonly text?: string
-  readonly uri?: string
-}
-
-interface AssistantPartLike {
-  readonly type: string
-  readonly name?: string
-  readonly text?: string
-  readonly state?: {
-    readonly status?: string
-    readonly input?: unknown
-    readonly content?: readonly ToolContentLike[]
-  }
-}
-
-interface MessageLike {
-  readonly type: string
-  readonly name?: string
-  readonly text?: string
-  readonly skills?: readonly { readonly name?: string; readonly text?: string }[]
-  readonly status?: string
-  readonly summary?: string
-  readonly metadata?: { readonly recent?: unknown }
-  readonly files?: readonly FileAttachmentLike[]
-  readonly command?: string
-  readonly output?: {
-    readonly output?: string
-  }
-  readonly content?: readonly AssistantPartLike[]
-}
-
 export interface ModelRefLike {
   readonly providerID: string
   readonly modelID?: string
@@ -65,10 +27,11 @@ interface ModelInfoLike {
   readonly limit: { readonly context: number; readonly input?: number }
 }
 
-type ViewMessage = MessageLike & {
+interface ViewMessage {
+  readonly type: string
+  readonly status?: string
   readonly tokens?: PromptTokens
   readonly model?: ModelRefLike
-  readonly time: { readonly created: number }
 }
 
 export function findAssistantUsage<
@@ -134,7 +97,6 @@ function describeModel(
   return {
     contextLimit: limits?.context,
     localLimit,
-    limits,
     modelLabel: modelLabelFor(modelRef),
     model: modelRef,
   }

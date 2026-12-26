@@ -17,6 +17,7 @@ import {
 } from '../core/layout.ts'
 import type { ServerUsage } from '../core/usage.ts'
 import { saveExportFile } from './export-file.ts'
+import { requestDeadline } from './request-deadline.ts'
 import type { UsageStore } from './usage-store.ts'
 
 export const DIALOG_TITLE = 'Context usage'
@@ -458,7 +459,7 @@ async function loadExport(context: Context, sessionID: string, now: Date, view: 
   }
 
   const rawResult = await context.client.experimental.session
-    .contextRaw({ sessionID })
+    .contextRaw({ sessionID }, requestDeadline())
     .then((raw) => ({ raw }))
     .catch((error: unknown) => ({
       rawError: error instanceof Error ? error.message : String(error),
@@ -471,6 +472,10 @@ async function loadExport(context: Context, sessionID: string, now: Date, view: 
     ...rawResult,
   })
 }
+
+// Both destinations say when the export fell back to the usage only.
+const rawNote = (document: Record<string, unknown>) =>
+  'rawError' in document ? ' (raw part is missing)' : ''
 
 function copyExport(context: Context, document: Record<string, unknown>) {
   const { renderer } = context
@@ -491,7 +496,7 @@ function copyExport(context: Context, document: Record<string, unknown>) {
 
   toast.show({
     variant: 'success',
-    message: 'Copied to clipboard. If nothing arrived, use e to save a file',
+    message: `Copied to clipboard${rawNote(document)}. If nothing arrived, use e to save a file`,
   })
 }
 
@@ -502,9 +507,11 @@ async function saveExport(
   document: Record<string, unknown>,
 ) {
   const path = await saveExportFile(sessionID, now, JSON.stringify(document, null, 2))
-  const missing = 'rawError' in document ? ' (raw part is missing)' : ''
 
-  context.ui.toast.show({ variant: 'success', message: `Saved context usage to ${path}${missing}` })
+  context.ui.toast.show({
+    variant: 'success',
+    message: `Saved context usage to ${path}${rawNote(document)}`,
+  })
 }
 
 async function exportUsage(

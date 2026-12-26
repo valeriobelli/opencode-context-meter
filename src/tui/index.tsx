@@ -12,6 +12,7 @@ import {
 import { parseUsage, triggerFields, type ModelRef } from '../core/usage.ts'
 import { DIALOG_TITLE, showUsageDialog } from './dialog.tsx'
 import { createConfigCache } from './config-cache.ts'
+import { requestDeadline } from './request-deadline.ts'
 import { createUsageStore } from './usage-store.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
@@ -49,10 +50,6 @@ function toModelRef(model: ModelRefLike | undefined): ModelRef | undefined {
 
   return id === undefined ? undefined : { id, providerID: model.providerID }
 }
-
-// The client sets no deadline, and the store allows one usage request in flight per session, so a
-// request that never settles would block every later refresh and `r`.
-const requestDeadline = () => ({ signal: AbortSignal.timeout(15_000) })
 
 function locationFor(
   context: TuiContext,

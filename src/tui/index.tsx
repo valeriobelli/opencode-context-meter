@@ -102,6 +102,9 @@ export default Plugin.define({
             const { sessionID, assistantMessageID } = event.data
             const message = context.data.session.message.get(sessionID, assistantMessageID)
 
+            // A settled footer gets no store update on a step, so retry a failed config read here.
+            configs.load(locationFor(context, sessionID, location))
+
             listener({
               type: event.type,
               sessionID,

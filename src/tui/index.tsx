@@ -222,7 +222,6 @@ export default Plugin.define({
     }))
 
     return () => {
-      configs.invalidate()
       stopStore()
       store.dispose()
       closeUsageDialog?.()

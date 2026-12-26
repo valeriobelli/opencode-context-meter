@@ -320,12 +320,19 @@ await test('revert and model selection invalidate only their session; config inv
   assert.equal(requests.length, 6)
 })
 
-await test('a model mismatch hides the trigger and re-enables step refetches', async () => {
-  const { store, emit, tick, resolve, requests } = harness()
+async function footerSettledOnModel() {
+  const setup = harness()
 
-  store.watchFooter('A')
-  await resolve(0)
-  assert.deepEqual(store.footerView('A', model), expected)
+  setup.store.watchFooter('A')
+  await setup.resolve(0)
+  assert.deepEqual(setup.store.footerView('A', model), expected)
+
+  return setup
+}
+
+await test('a model mismatch hides the trigger and re-enables step refetches', async () => {
+  const { store, emit, tick, resolve, requests } = await footerSettledOnModel()
+
   assert.equal(store.footerView('A', otherModel), undefined)
   emit({ type: 'session.step.ended', sessionID: 'A' })
   tick(500)
@@ -333,6 +340,22 @@ await test('a model mismatch hides the trigger and re-enables step refetches', a
 
   await resolve(1, { window: { ...info.window, model: otherModel } })
   assert.deepEqual(store.footerView('A', otherModel), expected)
+})
+
+await test('a step ending on a new model refetches before the footer re-renders', async () => {
+  const { emit, tick, requests } = await footerSettledOnModel()
+
+  emit({ type: 'session.step.ended', sessionID: 'A', model: otherModel })
+  tick(500)
+  assert.equal(requests.length, 2)
+})
+
+await test('a step ending on the settled model does not refetch', async () => {
+  const { emit, tick, requests } = await footerSettledOnModel()
+
+  emit({ type: 'session.step.ended', sessionID: 'A', model })
+  tick(500)
+  assert.equal(requests.length, 1)
 })
 
 await test('a settled model with a trigger matches before any local model is remembered', async () => {

@@ -89,7 +89,6 @@ export default Plugin.define({
         ),
       subscribe(listener) {
         const sessionEvents = [
-          'session.step.ended',
           'session.compaction.ended',
           'session.revert.committed',
           'session.model.selected',
@@ -101,6 +100,17 @@ export default Plugin.define({
         )
 
         stops.push(
+          // The step's model lets the store decide on a refetch before the footer re-renders.
+          context.data.on('session.step.ended', (event) => {
+            const { sessionID, assistantMessageID } = event.data
+            const message = context.data.session.message.get(sessionID, assistantMessageID)
+
+            listener({
+              type: event.type,
+              sessionID,
+              model: message?.type === 'assistant' ? toModelRef(message.model) : undefined,
+            })
+          }),
           context.data.on('config.updated', (event) => {
             batch(() => {
               configs.invalidate()

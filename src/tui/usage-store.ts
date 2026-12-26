@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { ModelRef, TriggerFields } from '../core/usage.ts'
 
 export type StoreEvent =
-  | { type: 'session.step.ended'; sessionID: string }
+  | { type: 'session.step.ended'; sessionID: string; model?: ModelRef }
   | { type: 'session.compaction.ended'; sessionID: string }
   | { type: 'session.revert.committed'; sessionID: string }
   | { type: 'session.model.selected'; sessionID: string }
@@ -282,6 +282,11 @@ export function createUsageStore<Usage>(deps: StoreDeps<Usage>): UsageStore<Usag
     }
 
     const entry = entries.get(event.sessionID)
+
+    // The footer records its model when it re-renders, which may happen after this event.
+    if (entry && event.type === 'session.step.ended' && event.model) {
+      entry.localModel = event.model
+    }
 
     if (entry && updateForEvent(event.sessionID, entry, event.type)) {
       notify()

@@ -38,7 +38,7 @@ interface DialogProps {
 const modes: readonly ChartMode[] = ['added', 'total', 'cache']
 const modeLabels = { added: 'Added', total: 'Total', cache: 'Cache' }
 const blocks = ' ▁▂▃▄▅▆▇'
-const statusWidth = 'refresh failed 00:00'.length
+const statusWidth = 'stale since 00:00'.length
 const inputShareWidth = '100% in'.length
 const rowID = (key: string) => `context-meter-row:${key}`
 
@@ -52,14 +52,15 @@ function colorFor(theme: Theme, color: Row['color']) {
   return index === undefined ? theme.text.muted : theme.categorical[index]![500]
 }
 
-function refreshStatus(failedAt: Date | undefined, slow: boolean, running: boolean): string {
-  if (failedAt) {
-    const time = failedAt.toLocaleTimeString('en-GB', {
+// After a failed refresh the dialog keeps the last good data, so the time is when that data loaded.
+function refreshStatus(staleSince: Date | undefined, slow: boolean, running: boolean): string {
+  if (staleSince) {
+    const time = staleSince.toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
     })
 
-    return `refresh failed ${time}`
+    return `stale since ${time}`
   }
 
   if (slow) {

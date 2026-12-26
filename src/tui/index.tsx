@@ -49,6 +49,10 @@ function toModelRef(model: ModelRefLike | undefined): ModelRef | undefined {
   return id === undefined ? undefined : { id, providerID: model.providerID }
 }
 
+// The client sets no deadline, and the store allows one usage request in flight per session, so a
+// request that never settles would block every later refresh and `r`.
+const requestDeadline = () => ({ signal: AbortSignal.timeout(15_000) })
+
 function locationFor(
   context: TuiContext,
   sessionID: string | undefined,
@@ -73,7 +77,7 @@ export default Plugin.define({
         const started = generation
 
         void context.client.config
-          .get({ location: current })
+          .get({ location: current }, requestDeadline())
           .then(effectiveCompactionConfig)
           .catch(() => undefined)
           .then((config) => {
@@ -87,7 +91,10 @@ export default Plugin.define({
 
     const store = createUsageStore({
       fetch: (sessionID, topItems) =>
-        context.client.experimental.session.contextUsage({ sessionID, topItems }),
+        context.client.experimental.session.contextUsage(
+          { sessionID, topItems },
+          requestDeadline(),
+        ),
       subscribe(listener) {
         const sessionEvents = [
           'session.step.ended',

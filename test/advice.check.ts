@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compactionPressure, effectiveCompactionConfig } from '../src/core/advice.ts'
+import { compactionPressure, effectiveCompactionConfig, usableWindow } from '../src/core/advice.ts'
 
 await test('merges compaction config entries in OpenCode order', () => {
   assert.deepEqual(
@@ -191,4 +191,14 @@ await test('uses the existing unrounded pressure bands with a valid threshold', 
   assert.equal(status(80_000), 'warning')
   assert.equal(status(94_999), 'warning')
   assert.equal(status(95_000), 'urgent')
+})
+
+await test('uses the smaller positive limit as the usable window and treats 0 as unknown', () => {
+  assert.equal(usableWindow({ context: 200_000, input: 0 }), 200_000)
+  assert.equal(usableWindow({ context: 0, input: 100_000 }), 100_000)
+  assert.equal(usableWindow({ context: 100_000, input: 80_000 }), 80_000)
+  assert.equal(usableWindow({ context: 0, input: 0 }), undefined)
+  assert.equal(usableWindow({}), undefined)
+  assert.equal(usableWindow({ context: 200_000, input: NaN }), undefined)
+  assert.equal(usableWindow({ context: -1, input: 100_000 }), undefined)
 })

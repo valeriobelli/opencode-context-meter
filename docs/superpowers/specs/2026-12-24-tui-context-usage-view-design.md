@@ -266,7 +266,7 @@ Setup & rules                                                    45.0k
 ## Footer
 
 - Tokens still come from the latest assistant step in the TUI's local message data, so the footer updates as soon as the step lands.
-- Local limit: the percent and the local threshold both use `min(limit.context, limit.input)` when `limit.input` is defined, else `limit.context`. This matches the server's `window.limit`, so the percent does not jump when the trigger switches between fresh and stale. (The current footer uses `limit.context` for the percent; this is a small, intended change.)
+- Local limit: the percent and the local threshold both use `usableWindow` from `advice.ts`: the smaller positive limit of `limit.context` and `limit.input`, else the only positive one; a limit of 0 means unknown. This matches the server's `window.limit`, so the percent does not jump when the trigger switches between fresh and stale. (The current footer uses `limit.context` for the percent; this is a small, intended change.)
 - With a fresh trigger (`footerView` returns a value), pressure uses the server trigger and the percent uses the server `limit`. Otherwise both use the local values.
 - Behaviour after compaction does not change: the rule in `findAssistantUsage` (no assistant usage after the completed compaction → `ctx --`) still decides when tokens are unknown.
 - The label text and colours stay the same; only the threshold and limit sources change.
@@ -298,7 +298,7 @@ Existing `node --test` setup (`test/*.check.ts`).
   - Interest: reference counting and idempotent releases; the entry is deleted only at count 0 and never while a dialog is open; A → B → A while a fetch for A runs (the old result is dropped and schedules nothing); events for unwatched sessions do nothing.
   - Freshness: a fetch started before an invalidating event does not freshen the trigger; a revert invalidates; a stored model that differs from the local model makes the trigger not fresh and re-enables refetch on steps; a settled result with a matching model stops step refetches; a result without `window.model` keeps them on; a failed fetch keeps them on.
   - Notification and dispose: `subscribe` fires after every change; after dispose, watch calls return no-ops, completions and timers do nothing, and listeners are not called.
-- `footer.check.ts`: the moved footer tests, including the `findAssistantUsage` compaction-boundary and `promptTokensFromUsage` tests; `footerState` guards (non-finite and negative tokens, limit 0 or missing); the local limit is `min(context, input)`; the server trigger and limit used only when `footerView` returns a value.
+- `footer.check.ts`: the moved footer tests, including the `findAssistantUsage` compaction-boundary and `promptTokensFromUsage` tests; `footerState` guards (non-finite and negative tokens, limit 0 or missing); the local limit is the smaller positive limit, and a zero input limit falls back to the context limit; the server trigger and limit used only when `footerView` returns a value.
 - Install check: build a tarball with `pnpm pack`, install it as a plugin, restart OpenCode, and confirm: the TUI part loads with only the `./tui` export; the footer renders and updates after a step without remounting; `/context` opens; disabling the plugin with the dialog open closes it. Also confirm that a probe import of `../server/rpc` in `src/tui` is reported by oxlint.
 - Manual check, on the same idle session in the TUI and native Desktop: compare totals, cache hit, chart shape and row values (they should match, given the shared rules); confirm that the server sends a trigger with auto-compaction off and that the dialog shows `disabled`; switch models (and agents) and confirm the footer's trigger follows the new model after the next step; export and confirm that the file contains no prompt text in any field. Report any mismatch instead of adjusting numbers to fit.
 
@@ -310,7 +310,7 @@ Existing `node --test` setup (`test/*.check.ts`).
   - the Desktop part is removed
   - the server part and the `"."`, `./rpc` and `./gui-experimental` exports are removed
   - `/context` now reads OpenCode's experimental context-usage API
-  - the footer percent now uses `min(context, input)` limits
+  - the footer percent now uses the smaller positive of the context and input limits
 - README: rewrite "What it does", "How it works" (OpenCode computes the numbers; the API is experimental), "Privacy" (the field list above), Requirements (OpenCode 2.6+) and the Development section. Remove the Desktop sections and install notes.
 - `package.json`: update `exports` (`./tui`, `./package.json`) and `files` (add `tui.ts`); set the `@opencode/plugin` devDependency to 2.6.7 and reinstall (the local `node_modules` has 2.6.4); remove `sync-plugin-version` from `version-packages`; update `description` and `keywords` (drop `desktop`, `gui`).
 - `.github/workflows/release.yml`: remove the `pnpm run build` step.

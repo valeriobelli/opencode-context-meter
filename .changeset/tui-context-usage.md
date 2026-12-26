@@ -9,4 +9,4 @@ Show OpenCode's own context usage in `/context`, and remove the Desktop part.
 - The OpenCode Desktop part is removed; OpenCode Desktop has a native context view.
 - The server part and the `"."`, `./rpc` and `./gui-experimental` exports are removed. Only `./tui` remains.
 - `/context` now reads OpenCode's experimental context-usage API: usage, cache hit, stacked bar with the compaction threshold, an "Added over time" chart, Session and Setup & rules rows, JSON export and clipboard copy. It refreshes while open.
-- The footer uses OpenCode's compaction trigger when known, and its percent now uses `min(context, input)` limits.
+- The footer uses OpenCode's compaction trigger when known, and its percent now uses the smaller positive of the context and input limits.

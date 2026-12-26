@@ -1,4 +1,9 @@
-import type { CompactionConfig, CompactionPressure, PressureStatus } from './advice.ts'
+import {
+  usableWindow,
+  type CompactionConfig,
+  type CompactionPressure,
+  type PressureStatus,
+} from './advice.ts'
 import { resolvePressure } from './pressure.ts'
 
 interface PromptTokens {
@@ -124,8 +129,7 @@ function describeModel(
   const limits = modelRef
     ? models?.find((item) => matchesModelRef(item, modelRef))?.limit
     : undefined
-  const localLimit =
-    limits && (limits.input !== undefined ? Math.min(limits.context, limits.input) : limits.context)
+  const localLimit = limits && usableWindow(limits)
 
   return {
     contextLimit: limits?.context,

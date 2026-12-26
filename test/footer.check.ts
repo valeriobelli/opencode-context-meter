@@ -64,17 +64,22 @@ await test('labels the footer with percent, bar and pressure', () => {
   assert.equal(footerLabel(unknown, unknown.pressure), 'ctx --')
 })
 
-await test('shows only tokens and pressure with a missing or unusable limit', () => {
+await test('shows only tokens and pressure when the model has no known limit', () => {
   const missing = footerState(
     resolveUsage([assistant(2, 11_000, 'missing')], models, undefined),
     {},
   )
+
+  assert.equal(footerLabel(missing, missing.pressure), 'ctx 12.0k unknown')
+})
+
+await test('ignores a zero input limit and uses the context limit', () => {
   const zeroLimit = [{ ...models[0]!, limit: { context: 200_000, input: 0 } }]
   const zero = footerState(resolveUsage([assistant(2, 11_000)], zeroLimit, undefined), {})
 
-  assert.equal(footerLabel(missing, missing.pressure), 'ctx 12.0k unknown')
-  assert.equal(footerLabel(zero, zero.pressure), 'ctx 12.0k unknown')
-  assert.deepEqual(zero.pressure, { status: 'unknown' })
+  assert.equal(footerLabel(zero, zero.pressure), 'ctx 6% ▱▱▱▱▱▱▱▱ low')
+  assert.equal(zero.pressure.status, 'low')
+  assert.equal(zero.pressure.threshold, 170_000)
 })
 
 await test('only uses assistant usage after the latest completed compaction', () => {

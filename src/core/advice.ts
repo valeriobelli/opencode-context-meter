@@ -39,6 +39,18 @@ export type CompactionPressure =
 const validCount = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value) && value >= 0
 
+/**
+ * The model's usable window. A limit of 0 means unknown, so this is the smaller positive limit,
+ * else the only positive one, else undefined. Any invalid limit makes the window unknown.
+ */
+export function usableWindow({ context = 0, input = 0 }: ModelLimits): number | undefined {
+  if (!validCount(context) || !validCount(input)) {
+    return undefined
+  }
+
+  return (context && input ? Math.min(context, input) : context || input) || undefined
+}
+
 const validTrigger = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value) && value > 0
 
@@ -103,13 +115,7 @@ export function compactionPressure({
     return { status: 'unknown' }
   }
 
-  const { context = 0, input = 0 } = limits
-
-  if (!validCount(context) || !validCount(input)) {
-    return { status: 'unknown' }
-  }
-
-  const window = context && input ? Math.min(context, input) : context || input
+  const window = usableWindow(limits)
 
   if (!window) {
     return { status: 'unknown' }

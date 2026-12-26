@@ -579,7 +579,11 @@ function UsageDialog(props: DialogProps) {
     allRows().reduce((width, row) => Math.max(width, formatTokens(row.tokens ?? 0).length), 6),
   )
 
-  createEffect(() => setConfig(props.loadConfig()))
+  // Re-read on every store update, so `r` also retries a config read that failed.
+  createEffect(() => {
+    version()
+    setConfig(props.loadConfig())
+  })
 
   createEffect(
     on(refresh, (current) => {

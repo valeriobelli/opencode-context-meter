@@ -11,6 +11,7 @@ import {
 } from '../core/footer.ts'
 import { parseUsage, triggerFields, type ModelRef } from '../core/usage.ts'
 import { DIALOG_TITLE, showUsageDialog } from './dialog.tsx'
+import { createConfigCache } from './config-cache.ts'
 import { createUsageStore } from './usage-store.ts'
 
 type TuiContext = ReturnType<typeof usePlugin>
@@ -65,28 +66,19 @@ export default Plugin.define({
   id: 'valerio.context-meter',
   setup(context) {
     const location = context.location ?? context.data.location.default()
-    const [configs, setConfigs] = createSignal<Record<string, CompactionConfig | undefined>>({})
-    const pending = new Set<string>()
-    let generation = 0
-
-    const loadConfig = (current: typeof location) => {
-      const key = current.directory
-
-      if (!(key in configs()) && !pending.has(key)) {
-        pending.add(key)
-        const started = generation
-
-        void context.client.config
+    const [configVersion, setConfigVersion] = createSignal(0)
+    const configs = createConfigCache({
+      read: (current: typeof location) =>
+        context.client.config
           .get({ location: current }, requestDeadline())
-          .then(effectiveCompactionConfig)
-          .catch(() => undefined)
-          .then((config) => {
-            if (generation === started) {
-              pending.delete(key)
-              setConfigs((previous) => ({ ...previous, [key]: config }))
-            }
-          })
-      }
+          .then(effectiveCompactionConfig),
+      onChange: () => setConfigVersion((previous) => previous + 1),
+    })
+
+    const configFor = (current: typeof location): CompactionConfig | undefined => {
+      configVersion()
+
+      return configs.get(current)
     }
 
     const store = createUsageStore({
@@ -111,9 +103,7 @@ export default Plugin.define({
         stops.push(
           context.data.on('config.updated', (event) => {
             batch(() => {
-              generation += 1
-              pending.clear()
-              setConfigs({})
+              configs.invalidate()
               listener({ type: event.type })
             })
           }),
@@ -146,7 +136,12 @@ export default Plugin.define({
             }
           }),
         )
-        createEffect(() => loadConfig(configLocation()))
+
+        // A failed read leaves the directory unset, so each store update retries it.
+        createEffect(() => {
+          version()
+          configs.load(configLocation())
+        })
 
         const status = createMemo(() => {
           version()
@@ -154,7 +149,7 @@ export default Plugin.define({
           try {
             const sessionID = id()
             const local = usageFor(context, sessionID)
-            const config = configs()[configLocation().directory]
+            const config = configFor(configLocation())
             const server = sessionID
               ? store.footerView(sessionID, toModelRef(local.assistantModel))
               : undefined
@@ -195,9 +190,9 @@ export default Plugin.define({
         loadConfig() {
           const current = locationFor(context, sessionID, location)
 
-          loadConfig(current)
+          configs.load(current)
 
-          return configs()[current.directory]
+          return configFor(current)
         },
       })
     }
@@ -217,7 +212,7 @@ export default Plugin.define({
     }))
 
     return () => {
-      generation += 1
+      configs.invalidate()
       stopStore()
       store.dispose()
       closeUsageDialog?.()

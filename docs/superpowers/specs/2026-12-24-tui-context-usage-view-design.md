@@ -27,7 +27,7 @@ The TUI plugin context exposes `client: OpenCodeClient`. Since OpenCode 2.5.0, t
 
 These are the endpoints native Desktop uses. The response shape is the same in 2.5.0, 2.6.0 and 2.6.7. On the promise client both methods return the payload directly, not wrapped in `{ data }`. The client does not validate the response against a schema; it parses JSON and returns it, so a changed shape reaches `parseUsage`.
 
-The server accepts `topItems` from 1 to 50. The plugin never sets `includeText` or `includePrompt`, so neither response contains prompt text.
+The server accepts `topItems` from 1 to 50. The plugin never sets `includeText` or `includePrompt`, so neither response contains full prompt text. Labels still quote the start of the conversation (see Privacy).
 
 **Minimum OpenCode version:** OpenCode 2.6.4 or later, unchanged from 0.4.0 (released after this spec was first written), which already required it.
 
@@ -276,15 +276,16 @@ Setup & rules                                                    45.0k
 
 ## Privacy
 
-The server responses carry names and paths, never prompt text (the plugin does not set `includeText` or `includePrompt`):
+The plugin does not set `includeText` or `includePrompt`, so the server responses carry no full prompt text. In 2.6.7 the server still builds some labels from the conversation (`snip()` in `packages/core/src/session/context-usage.ts`), and the responses carry:
 
-- bucket item labels: up to about 48 characters of shell commands, file paths and subagent descriptions
-- step `label`s
+- `chat`, `reasoning` and unnamed attachment item labels: the first 56 characters of each user message, assistant reply, reasoning block and text attachment, with whitespace collapsed
+- other bucket item labels: up to about 48 characters of shell commands, file paths and subagent descriptions
+- step `label`s (the label of the step's largest item, so often a snippet)
 - `prompt.system[]` and `prompt.tools[]` `label` and `source` (instruction file paths, which can include the user's home directory, and tool names)
 - `ref.source`, `ref.name` and `ref.toolName` on items and raw parts (MCP server and tool names, file names)
-- raw-part `title`, `meta` and `wire`
+- raw-part `title` (the part's label, snippets included), `meta` and `wire`
 
-These appear in the dialog, the export file and clipboard copies. The export file is created with mode `0o600` and flag `wx`, because `os.tmpdir()` can be a shared `/tmp` on Linux. The README Privacy section must list these fields. The plugin sends nothing to services other than the connected OpenCode server, and does not collect telemetry.
+These appear in the dialog, the export file and clipboard copies. The export keeps them on purpose, like Desktop, which shows the same labels and whose session export includes every message in full: they make the file useful as a bug report. The README says so and asks the user to read an export before sharing it. The export file is created with mode `0o600` and flag `wx`, because `os.tmpdir()` can be a shared `/tmp` on Linux. The README Privacy section must list these fields. The plugin sends nothing to services other than the connected OpenCode server, and does not collect telemetry.
 
 ## Testing
 
@@ -304,7 +305,7 @@ Existing `node --test` setup (`test/*.check.ts`).
 - `config-cache.check.ts`: a failed read is retried and the next success is cached; one read per directory while a read runs and once cached; a read finishing after `invalidate` is dropped; a read that throws synchronously counts as a failure.
 - `footer.check.ts`: the moved footer tests, including the `findAssistantUsage` compaction-boundary and `promptTokensFromUsage` tests; `footerState` guards (non-finite and negative tokens, limit 0 or missing); the local limit is the smaller positive limit, and a zero input limit falls back to the context limit; the server trigger and limit used only when `footerView` returns a value.
 - Install check: build a tarball with `pnpm pack`, install it as a plugin, restart OpenCode, and confirm: the TUI part loads with only the `./tui` export; the footer renders and updates after a step without remounting; `/context` opens; disabling the plugin with the dialog open closes it. Also confirm that a probe import of `../server/rpc` in `src/tui` is reported by oxlint.
-- Manual check, on the same idle session in the TUI and native Desktop: compare totals, cache hit, chart shape and row values (they should match, given the shared rules); confirm that the server sends a trigger with auto-compaction off and that the dialog shows `disabled`; switch models (and agents) and confirm the footer's trigger follows the new model after the next step; export and confirm that the file contains no prompt text in any field. Pause the server (SIGSTOP) with `/context` open: after about 15 s the status slot shows `stale since <HH:MM>`, and `r` sends a new request once the server resumes. While it is paused, press `e`: about 15 s after the key press the toast ends with `(raw part is missing)`, and the file holds `usage` and `rawError` but no `raw`; `c` shows the same note. With `compaction.auto: false`, make the first config read fail (a temporary local change that rejects the first `read` in `index.tsx`): after usage loads the footer shows a pressure label, after one completed step it shows `disabled`, and later steps send no further `config.get`. Report any mismatch instead of adjusting numbers to fit.
+- Manual check, on the same idle session in the TUI and native Desktop: compare totals, cache hit, chart shape and row values (they should match, given the shared rules); confirm that the server sends a trigger with auto-compaction off and that the dialog shows `disabled`; switch models (and agents) and confirm the footer's trigger follows the new model after the next step; export and confirm that the file has no `text` field at any depth and that the only conversation text in it is the 56-character label snippets. Pause the server (SIGSTOP) with `/context` open: after about 15 s the status slot shows `stale since <HH:MM>`, and `r` sends a new request once the server resumes. While it is paused, press `e`: about 15 s after the key press the toast ends with `(raw part is missing)`, and the file holds `usage` and `rawError` but no `raw`; `c` shows the same note. With `compaction.auto: false`, make the first config read fail (a temporary local change that rejects the first `read` in `index.tsx`): after usage loads the footer shows a pressure label, after one completed step it shows `disabled`, and later steps send no further `config.get`. Report any mismatch instead of adjusting numbers to fit.
 
 ## Release
 

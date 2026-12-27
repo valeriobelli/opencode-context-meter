@@ -33,13 +33,16 @@ The footer reads tokens from the latest completed assistant step. It uses OpenCo
 
 ## Privacy
 
-The plugin does not request prompt text: it leaves `includeText` and `includePrompt` unset. It also removes every property named `text` from exported JSON, including inside arrays. The dialog or exports can still contain:
+The plugin does not request full prompt text: it leaves `includeText` and `includePrompt` unset. It also removes every property named `text` from exported JSON, including inside arrays. OpenCode still labels some parts with the start of your conversation, so the dialog and exports contain:
 
-- Bucket item labels: up to about 48 characters of shell commands, file paths, and subagent descriptions.
-- Step `label` values.
+- Chat, reasoning and attachment labels: the first 56 characters of each user message, assistant reply, reasoning block and unnamed text attachment, with whitespace collapsed.
+- Other bucket item labels: up to about 48 characters of shell commands, file paths, and subagent descriptions.
+- Step `label` values, which repeat the label of the step's largest item, so often one of the snippets above.
 - `label` and `source` in `prompt.system[]` and `prompt.tools[]`: tool names and instruction file paths, which can include your home directory.
 - `ref.source`, `ref.name`, and `ref.toolName` on items and raw parts: MCP server names, tool names, and file names.
-- Raw-part `title`, `meta`, and `wire` fields.
+- Raw-part `title`, `meta`, and `wire` fields. A raw part's `title` is its label, including the snippets above.
+
+Read an export before you share it, for example in a bug report. OpenCode Desktop's own session export goes further and includes every message in full.
 
 File exports use exclusive creation (`wx`) and mode `0o600`. The plugin talks only to the connected OpenCode server and does not collect telemetry.
 

@@ -39,6 +39,35 @@ export type CompactionPressure =
 const validCount = (value: number | undefined): value is number =>
   value !== undefined && Number.isFinite(value) && value >= 0
 
+/**
+ * The model's usable window. A limit of 0 means unknown, so this is the smaller positive limit,
+ * else the only positive one, else undefined. Any invalid limit makes the window unknown.
+ */
+export function usableWindow({ context = 0, input = 0 }: ModelLimits): number | undefined {
+  if (!validCount(context) || !validCount(input)) {
+    return undefined
+  }
+
+  return (context && input ? Math.min(context, input) : context || input) || undefined
+}
+
+const validTrigger = (value: number | undefined): value is number =>
+  value !== undefined && Number.isFinite(value) && value > 0
+
+function pressureFor(promptTokens: number | undefined, threshold: number): CompactionPressure {
+  if (!validCount(promptTokens)) {
+    return { status: 'unknown', threshold }
+  }
+
+  const percent = (promptTokens / threshold) * 100
+
+  return {
+    status: percent >= 95 ? 'urgent' : percent >= 80 ? 'warning' : 'low',
+    threshold,
+    percent,
+  }
+}
+
 function compactionThreshold(
   window: number,
   buffer: CompactionConfig['buffer'],
@@ -67,107 +96,36 @@ export function compactionPressure({
   config,
   limits,
   promptTokens,
+  threshold,
 }: {
   readonly config: CompactionConfig | undefined
   readonly limits: ModelLimits | undefined
   readonly promptTokens: number | undefined
+  readonly threshold?: number
 }): CompactionPressure {
   if (config?.auto === false) {
     return { status: 'disabled' }
+  }
+
+  if (validTrigger(threshold)) {
+    return pressureFor(promptTokens, threshold)
   }
 
   if (!config || (config.auto !== undefined && config.auto !== true) || !limits) {
     return { status: 'unknown' }
   }
 
-  const { context = 0, input = 0 } = limits
-
-  if (!validCount(context) || !validCount(input)) {
-    return { status: 'unknown' }
-  }
-
-  const window = context && input ? Math.min(context, input) : context || input
+  const window = usableWindow(limits)
 
   if (!window) {
     return { status: 'unknown' }
   }
 
-  const threshold = compactionThreshold(window, config.buffer)
+  const localThreshold = compactionThreshold(window, config.buffer)
 
-  if (threshold === undefined) {
+  if (localThreshold === undefined) {
     return { status: 'unknown' }
   }
 
-  if (!validCount(promptTokens)) {
-    return { status: 'unknown', threshold }
-  }
-
-  const percent = (promptTokens / threshold) * 100
-
-  return {
-    status: percent >= 95 ? 'urgent' : percent >= 80 ? 'warning' : 'low',
-    threshold,
-    percent,
-  }
-}
-
-export interface BenefitInput {
-  readonly promptTokens: number | undefined
-  readonly systemTokens: number | undefined
-  readonly definitionTokens: number | undefined
-  readonly conversationTokens: number | undefined
-  readonly toolTokens: number | undefined
-  readonly fresh: boolean
-  readonly pressure: PressureStatus
-}
-
-export interface CompactionBenefit {
-  readonly kind: 'fixed' | 'history' | 'unknown'
-  readonly reason: string
-  readonly suggestion?: string
-}
-
-export function compactionBenefit(input: BenefitInput): CompactionBenefit {
-  const {
-    promptTokens,
-    systemTokens,
-    definitionTokens,
-    conversationTokens,
-    toolTokens,
-    fresh,
-    pressure,
-  } = input
-
-  if (
-    !fresh ||
-    !validCount(promptTokens) ||
-    promptTokens === 0 ||
-    !validCount(systemTokens) ||
-    !validCount(definitionTokens) ||
-    !validCount(conversationTokens) ||
-    !validCount(toolTokens)
-  ) {
-    return { kind: 'unknown', reason: 'Potential benefit is unknown.' }
-  }
-
-  if (systemTokens + definitionTokens > promptTokens / 2) {
-    return {
-      kind: 'fixed',
-      reason:
-        'Fixed system instructions and tool definitions exceed half of the prompt; compaction may free little.',
-      suggestion: 'Consider reducing fixed context.',
-    }
-  }
-
-  if (conversationTokens + toolTokens > promptTokens / 2) {
-    return {
-      kind: 'history',
-      reason: 'Conversation and tool outputs exceed half of the prompt; history may shrink.',
-      ...(pressure === 'warning' || pressure === 'urgent'
-        ? { suggestion: 'Consider compaction.' }
-        : {}),
-    }
-  }
-
-  return { kind: 'unknown', reason: 'Potential benefit is unknown.' }
+  return pressureFor(promptTokens, localThreshold)
 }

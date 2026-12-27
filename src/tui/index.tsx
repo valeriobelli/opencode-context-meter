@@ -89,6 +89,8 @@ export default Plugin.define({
           'session.compaction.ended',
           'session.revert.committed',
           'session.model.selected',
+          // `/cd` keeps the session ID, but the new directory's config can change the trigger.
+          'session.moved',
         ] as const
         const stops = sessionEvents.map((name) =>
           context.data.on(name, (event) =>
@@ -151,6 +153,8 @@ export default Plugin.define({
         createEffect(() => {
           version()
           configs.load(configLocation())
+          // The footer estimates from this location's models until a fresh trigger arrives.
+          void context.data.location.model.sync(configLocation()).catch(() => {})
         })
 
         const status = createMemo(() => {

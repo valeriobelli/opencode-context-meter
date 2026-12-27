@@ -358,6 +358,21 @@ await test('a step ending on the settled model does not refetch', async () => {
   assert.equal(requests.length, 1)
 })
 
+await test('a move hides the trigger at once and only a fetch started after it sets the new one', async () => {
+  const { store, emit, tick, resolve, requests } = await footerSettledOnModel()
+
+  store.retry('A')
+  emit({ type: 'session.moved', sessionID: 'A' })
+  assert.equal(store.footerView('A', model), undefined)
+  tick(500)
+  await resolve(1)
+  assert.equal(store.footerView('A', model), undefined)
+  assert.equal(requests.length, 3)
+
+  await resolve(2, { window: { limit: 120_000, compactionTrigger: 90_000, model } })
+  assert.deepEqual(store.footerView('A', model), { trigger: 90_000, limit: 120_000 })
+})
+
 await test('a settled model with a trigger matches before any local model is remembered', async () => {
   const { store, emit, tick, resolve, requests } = harness()
 

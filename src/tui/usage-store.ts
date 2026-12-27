@@ -6,6 +6,7 @@ export type StoreEvent =
   | { type: 'session.compaction.ended'; sessionID: string }
   | { type: 'session.revert.committed'; sessionID: string }
   | { type: 'session.model.selected'; sessionID: string }
+  | { type: 'session.moved'; sessionID: string }
   | { type: 'config.updated' }
 
 interface Scheduler {
